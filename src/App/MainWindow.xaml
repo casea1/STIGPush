@@ -200,10 +200,10 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="DISA GPO" Binding="{Binding Name}" Width="2.2*" ElementStyle="{StaticResource BoldCell}"/>
                                     <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="65"/>
-                                    <DataGridTextColumn Header="Linked on" Binding="{Binding LinkedOn}" Width="1.3*" ElementStyle="{StaticResource WrapCell}"/>
+                                    <DataGridTextColumn Header="Linked on" Binding="{Binding LinkedOn}" Width="1.3*" ElementStyle="{StaticResource MutedCell}"/>
                                     <DataGridTemplateColumn Header="Package" Width="115" CellTemplate="{StaticResource PillCell}"/>
                                     <DataGridTextColumn Header="Overlaps" Binding="{Binding Overlaps}" Width="70"/>
-                                    <DataGridTemplateColumn Header="Overridden by DISA" Width="130" CellTemplate="{StaticResource Pill2Cell}"/>
+                                    <DataGridTemplateColumn Header="Overridden" Width="95" CellTemplate="{StaticResource Pill2Cell}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -221,7 +221,7 @@
                                     <DataGridTextColumn Header="GPO" Binding="{Binding Name}" Width="1.6*"/>
                                     <DataGridTextColumn Header="Linked on" Binding="{Binding LinkedOn}" Width="1.1*" ElementStyle="{StaticResource MutedCell}"/>
                                     <DataGridTextColumn Header="Overlaps" Binding="{Binding Overlaps}" Width="70"/>
-                                    <DataGridTemplateColumn Header="Overridden by DISA" Width="130" CellTemplate="{StaticResource PillCell}"/>
+                                    <DataGridTemplateColumn Header="Overridden" Width="95" CellTemplate="{StaticResource PillCell}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -375,7 +375,14 @@
                                 </GroupStyle>
                             </DataGrid.GroupStyle>
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Setting" Binding="{Binding Setting}" Width="2*" ElementStyle="{StaticResource WrapCell}"/>
+                                <DataGridTextColumn Header="Setting" Binding="{Binding Setting}" Width="2*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource BoldCell}">
+                                            <Setter Property="FontWeight" Value="Normal"/>
+                                            <Setter Property="ToolTip" Value="{Binding SettingPath}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
                                 <DataGridTextColumn Header="DISA" Binding="{Binding Disa}" Width="1.1*" ElementStyle="{StaticResource MutedCell}"/>
                                 <DataGridTextColumn Header="Site" Binding="{Binding Site}" Width="1.1*" ElementStyle="{StaticResource MutedCell}"/>
                                 <DataGridTextColumn Header="Site GPO" Binding="{Binding SiteGpo}" Width="1.4*" ElementStyle="{StaticResource MutedCell}"/>

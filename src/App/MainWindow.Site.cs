@@ -80,7 +80,7 @@ namespace StigGpoManager
                     var also = new List<string>();
                     if (overlap != null) also.Add(ShortGpo(overlap.DisaGpoName));
                     if (t.Item2.TryGetValue(key, out var o)) also.AddRange(o);
-                    var vm = new SiteSettingVm { Setting = s.DisplayName, Value = s.Value, AlsoSetBy = also.Count == 0 ? "—" : string.Join(", ", also), Row = overlap };
+                    var vm = new SiteSettingVm { Setting = CompareVm.LastPart(s.DisplayName), Value = CompareVm.Plain(s.Value), AlsoSetBy = also.Count == 0 ? "—" : string.Join(", ", also), Row = overlap };
                     if (overlap != null) { var (txt, tone) = PillRow.MachinesGet(overlap.Outcome, overlap.MissingEntries.Count); vm.PillText = txt; vm.Pill = tone; }
                     rows.Add(vm);
                 }

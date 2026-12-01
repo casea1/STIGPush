@@ -144,6 +144,14 @@ namespace StigGpoManager.Tests
         }
 
         [Fact]
+        public void DomainRootIsAContainer()
+        {
+            var dir = new InMemoryDirectory();
+            Assert.True(dir.ContainerExists("DC=lab,DC=test"));
+            Assert.False(dir.ContainerExists("OU=Nope,DC=lab,DC=test"));
+        }
+
+        [Fact]
         public void FriendlyOu()
         {
             Assert.Equal("Servers ▸ Server2025", AppConfig.FriendlyOu(TestData.ProdOu));

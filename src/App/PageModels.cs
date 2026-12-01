@@ -50,7 +50,7 @@ namespace StigGpoManager
             switch (o)
             {
                 case Outcome.OverriddenByDisa: return ("DISA value", PillTone.Red);
-                case Outcome.Check: return ($"Site value · {missing} DISA entr{(missing == 1 ? "y" : "ies")} missing", PillTone.Amber);
+                case Outcome.Check: return ($"Site value · {missing} missing", PillTone.Amber);
                 case Outcome.SiteApplies: return ("Site value", PillTone.Green);
                 case Outcome.SameValue: return ("Same value", PillTone.Grey);
                 default: return ("DISA value", PillTone.Blue);
@@ -113,12 +113,27 @@ namespace StigGpoManager
             var (t, tone) = MachinesGet(row.Outcome, row.MissingEntries.Count);
             PillText = t; Pill = tone;
         }
-        public string Setting => Row.Setting;
+        /// <summary>Last part of "Category/Sub/Policy name"; the full path is in SettingPath (tooltip / export).</summary>
+        public string Setting => LastPart(Row.Setting);
+        public string SettingPath => Row.Setting;
+        public static string LastPart(string s) { if (string.IsNullOrEmpty(s)) return s; var i = s.LastIndexOf('/'); return i < 0 || i == s.Length - 1 ? s : s.Substring(i + 1); }
         public string Disa => Row.Outcome == Outcome.DisaOnly && Row.DisaChange == ChangeKind.Removed ? "(no longer set)" : Short(Row.DisaValue);
         public string Site => Row.Outcome == Outcome.DisaOnly ? (Row.DisaChange == ChangeKind.Changed ? "was " + Short(Row.SiteValue) : "—") : Short(Row.SiteValue);
         public string SiteGpo => Row.SiteGpoName ?? "—";
         public string Why => Row.Why + (Row.Targets.Count > 1 ? " (" + Row.Targets.Count + " OUs)" : "");
-        private static string Short(string v) => string.IsNullOrEmpty(v) ? "—" : v.Length > 80 ? v.Substring(0, 77) + "..." : v;
+        private static string Short(string v)
+        {
+            v = Plain(v);
+            return string.IsNullOrEmpty(v) ? "—" : v.Length > 80 ? v.Substring(0, 77) + "..." : v;
+        }
+
+        /// <summary>"State=Enabled" -> "Enabled", "SettingNumber=1" -> "1"; other values as they are.</summary>
+        public static string Plain(string v)
+        {
+            if (string.IsNullOrEmpty(v)) return v;
+            var m = System.Text.RegularExpressions.Regex.Match(v, @"^(State|SettingNumber|SettingString|SettingBoolean|Value)=([^;|]*)$");
+            return m.Success ? m.Groups[2].Value : v.Replace("State=", "");
+        }
     }
 
     public sealed class PilotLocationVm : PillRow

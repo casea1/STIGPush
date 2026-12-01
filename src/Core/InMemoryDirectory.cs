@@ -77,7 +77,7 @@ namespace StigGpoManager.Core
             DomainControllers = DomainControllers.ToList(), DomainSid = "S-1-5-21-1-2-3",
         };
 
-        public bool ContainerExists(string dn) => Containers.Contains(AppConfig.NormalizeDn(dn));
+        public bool ContainerExists(string dn) => Containers.Contains(AppConfig.NormalizeDn(dn)) || AppConfig.DnEquals(dn, AppConfig.DomainToDn(DomainName));
         public bool GroupExists(string name) => Groups.Contains(name);
         public List<GpoInfo> GetAllGpos() => Gpos.Values.ToList();
         public GpoInfo GetGpoByName(string name) => Gpos.Values.FirstOrDefault(g => string.Equals(g.DisplayName, name, StringComparison.OrdinalIgnoreCase));

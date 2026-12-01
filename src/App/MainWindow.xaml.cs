@@ -287,7 +287,7 @@ namespace StigGpoManager
                     var s = a?.DisaGpos.FirstOrDefault(d => d.MappingKey == m.Key);
                     var row = new DisaGpoRow
                     {
-                        Mapping = m, Summary = s, Name = m.NameTemplate.Replace("{Version}", "").Trim(),
+                        Mapping = m, Summary = s, Name = ShortGpo(m.NameTemplate.Replace("{Version}", "").Trim()),
                         Version = s?.Version?.ToString() ?? "—",
                         LinkedOn = s != null ? s.LinkedOnText : a == null ? "" : "not in production",
                         Overlaps = s?.Overlaps ?? 0,

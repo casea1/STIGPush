@@ -288,7 +288,7 @@ namespace StigGpoManager
             var changing = AllCompareRows().Where(r => r.Outcome == Outcome.DisaOnly && r.DisaChange != ChangeKind.Removed || r.Outcome == Outcome.OverriddenByDisa).ToList();
             ChangingButton.Content = $"Settings changing ({changing.Count})";
             CausedByGrid.ItemsSource = changing.OrderBy(r => r.Outcome == Outcome.OverriddenByDisa ? 0 : 1).ThenBy(r => r.Setting)
-                .Select(r => new CausedByVm { Setting = r.Setting, Gpo = ShortGpo(r.DisaGpoName), Row = r }).ToList();
+                .Select(r => new CausedByVm { Setting = CompareVm.LastPart(r.Setting), Gpo = ShortGpo(r.DisaGpoName), Row = r }).ToList();
 
             ShowGate();
             var soakDone = run.PilotStartedUtc != null && day > soak;
