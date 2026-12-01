@@ -18,6 +18,9 @@ namespace StigGpoManager
             try
             {
                 Directory.CreateDirectory(folder);
+                // The build machine's screen is smaller than the capture: lay the content out at 1440x920 from the start
+                // (the window clips it on screen; the PNG is rendered from the content).
+                if (Content is FrameworkElement content) { content.Width = 1440; content.Height = 920; content.HorizontalAlignment = HorizontalAlignment.Left; content.VerticalAlignment = VerticalAlignment.Top; }
                 foreach (var g in FindChildren<DataGrid>(this)) { g.EnableRowVirtualization = false; g.EnableColumnVirtualization = false; }
                 await WaitIdle(() => _lastPreflight != null && _analysis != null);
                 ShowView(HomeView);
