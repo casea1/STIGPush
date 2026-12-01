@@ -321,6 +321,11 @@ catch { if ($_.Exception.Message -match 'not found|no such object|cannot find an
         public void RemoveRegistryValue(string gpoId, bool machine, string key, string valueName) =>
             Invoke("Remove-GPRegistryValue", Gp("Guid", ToGuid(gpoId), "Key", Hive(machine, key), "ValueName", valueName ?? ""));
 
+        /// <summary>
+        /// The links that apply to a container, in Group Policy precedence. Get-GPInheritance lists them (and leaves out
+        /// what block inheritance stops), but the Order of an inherited link is its link order on its own container, not
+        /// its precedence here, so the precedence is worked out from Target, Enforced and that link order.
+        /// </summary>
         public List<LinkInfo> GetInheritance(string targetDn)
         {
             var inh = Invoke("Get-GPInheritance", Gp("Target", targetDn)).First();
@@ -338,7 +343,20 @@ catch { if ($_.Exception.Message -match 'not found|no such object|cannot find an
                     });
                 }
             }
-            return links.Where(l => l.Enabled).OrderBy(l => l.Order).ToList();
+            links = links.Where(l => l.Enabled).ToList();
+            // Link order on each link's own container (the GpoLinks of that container), read once per container.
+            foreach (var g in links.GroupBy(l => AppConfig.NormalizeDn(l.Target) ?? "", StringComparer.OrdinalIgnoreCase).ToList())
+            {
+                if (g.Key.Length == 0) continue;
+                List<LinkInfo> own;
+                try { own = GetLinks(g.Key); } catch { continue; }
+                foreach (var l in g)
+                {
+                    var o = own.FirstOrDefault(x => LinkOrdering.SameGpo(x.GpoId, l.GpoId));
+                    if (o != null) { l.Order = o.Order; l.Enforced = l.Enforced || o.Enforced; }
+                }
+            }
+            return SiteAnalyzer.SortByPrecedence(links);
         }
 
         public GpoInfo ImportNewGpo(string backupRoot, string backupId, string targetName, string migrationTable = null)

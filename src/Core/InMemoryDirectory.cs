@@ -135,23 +135,19 @@ namespace StigGpoManager.Core
         {
             var chain = new List<string> { AppConfig.NormalizeDn(targetDn) };
             chain.AddRange(AppConfig.AncestorDns(targetDn));
-            var enforced = new List<LinkInfo>();
-            var normal = new List<LinkInfo>();
+            var found = new List<LinkInfo>();
             bool blocked = false;
             foreach (var c in chain)
             {
-                foreach (var l in L(c).Where(x => x.Enabled).OrderBy(x => x.Order))
+                foreach (var l in L(c).Where(x => x.Enabled))
                 {
+                    if (!l.Enforced && blocked) continue;
                     var x = l.Clone(); x.Target = c;
-                    if (l.Enforced) enforced.Add(x);
-                    else if (!blocked) normal.Add(x);
+                    found.Add(x);
                 }
                 if (BlockedInheritance.Contains(c)) blocked = true;
             }
-            enforced.Reverse(); // root-most enforced link wins
-            var all = enforced.Concat(normal).ToList();
-            for (int i = 0; i < all.Count; i++) all[i].Order = i + 1;
-            return all;
+            return SiteAnalyzer.SortByPrecedence(found);
         }
 
         public string ReadSecurityTemplate(string gpoId) => SecTemplates.TryGetValue(LinkOrdering.NormalizeGuid(gpoId), out var t) ? t : null;

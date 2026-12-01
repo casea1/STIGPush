@@ -144,6 +144,36 @@ namespace StigGpoManager.Tests
         }
 
         [Fact]
+        public void EnforcedLinkLowInTheDomainListBeatsADisaGpoOnTheChildOu()
+        {
+            // The real case: the logon banner is link 9 at the domain root, enforced; the DISA DC GPO is link 2 on the
+            // Domain Controllers OU. Group Policy gives the banner precedence; link order numbers must not decide it.
+            var dc = "OU=Domain Controllers,DC=lab,DC=test";
+            LinkInfo L(string n, string t, int order, bool enf = false) => new LinkInfo { GpoId = "{" + System.Guid.NewGuid() + "}", GpoName = n, Target = t, Order = order, Enabled = true, Enforced = enf };
+            var sorted = SiteAnalyzer.SortByPrecedence(new[]
+            {
+                L("DoD WinSvr 2025 DC STIG Comp v1r4", dc, 2), L("Default Domain Controllers Policy", dc, 1),
+                L("Default Domain Policy", Root, 1), L("SITE - ALL - Logon Banner", Root, 9, enf: true), L("SITE - Enforced Too", dc, 3, enf: true),
+            });
+            Assert.Equal(new[] { "SITE - ALL - Logon Banner", "SITE - Enforced Too", "Default Domain Controllers Policy", "DoD WinSvr 2025 DC STIG Comp v1r4", "Default Domain Policy" },
+                         sorted.Select(l => l.GpoName).ToArray());
+            Assert.Equal(new[] { 1, 2, 3, 4, 5 }, sorted.Select(l => l.Order).ToArray());
+
+            var dir = new InMemoryDirectory();
+            dir.Containers.Add(dc);
+            var disa = dir.AddGpo("DoD WinSvr 2025 DC STIG Comp v1r4", Rep("d", TestData.SecOption(@"MACHINE\Software\X\LegalNoticeCaption", 1, "Message title")));
+            for (int i = 0; i < 8; i++) dir.Link(Root, dir.AddGpo("SITE - Filler " + i));
+            var banner = dir.AddGpo("SITE - ALL - Logon Banner", Rep("b", TestData.SecOption(@"MACHINE\Software\X\LegalNoticeCaption", 2, "Message title")));
+            dir.Link(Root, banner); dir.SetLinkEnforced(banner, Root, true);
+            dir.Link(dc, dir.AddGpo("Default Domain Controllers Policy")); dir.Link(dc, disa);
+            var cfg = TestData.Config("/tmp/w", "/tmp/cs");
+            cfg.Mappings.Add(new GpoMapping { Match = "Domain Controller", NameTemplate = "DoD WinSvr 2025 DC STIG Comp {Version}", ProdTargets = { dc } });
+            var row = SiteAnalyzer.AnalyzeCurrent(cfg, dir, new SettingsCache(dir, null)).Rows.Single(r => r.SiteGpoName == "SITE - ALL - Logon Banner");
+            Assert.Equal(Outcome.SiteApplies, row.Outcome);
+            Assert.Equal("Site GPO link is enforced", row.Why);
+        }
+
+        [Fact]
         public void DomainRootIsAContainer()
         {
             var dir = new InMemoryDirectory();

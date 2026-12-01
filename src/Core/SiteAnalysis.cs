@@ -118,6 +118,22 @@ namespace StigGpoManager.Core
     {
         public static string BaseKey(string key) { var i = (key ?? "").IndexOf('#'); return i < 0 ? key : key.Substring(0, i); }
 
+        /// <summary>
+        /// Group Policy precedence of the links that apply to one container. Each link's Order must be its link order
+        /// on its own container (Target). Enforced links come first, the one nearest the domain root winning; then the
+        /// rest, the deepest container first; within a container, by link order. Returned with Order = precedence.
+        /// </summary>
+        public static List<LinkInfo> SortByPrecedence(IEnumerable<LinkInfo> links)
+        {
+            int Depth(LinkInfo l) => (AppConfig.NormalizeDn(l.Target) ?? "").Split(',').Length;
+            var list = links.ToList();
+            var sorted = list.Where(l => l.Enforced).OrderBy(Depth).ThenBy(l => l.Order)
+                .Concat(list.Where(l => !l.Enforced).OrderByDescending(Depth).ThenBy(l => l.Order))
+                .Select(l => l.Clone()).ToList();
+            for (int i = 0; i < sorted.Count; i++) sorted[i].Order = i + 1;
+            return sorted;
+        }
+
         /// <summary>Every enabled link in the domain, per container (domain root, OUs, Domain Controllers).</summary>
         public static Dictionary<string, List<LinkInfo>> AllLinks(IGpoDirectory dir)
         {
