@@ -21,6 +21,8 @@ namespace StigGpoManager.Core
             DomainControllers = new List<string> { "dc1." + domain, "dc2." + domain };
         }
         public HashSet<string> Containers { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Containers with "Block inheritance" set.</summary>
+        public HashSet<string> BlockedInheritance { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> Groups { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "GPO-Pilot" };
         public Dictionary<string, GpoInfo> Gpos { get; } = new Dictionary<string, GpoInfo>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> Reports { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -113,6 +115,39 @@ namespace StigGpoManager.Core
             var l = L(targetDn);
             l.RemoveAll(x => LinkOrdering.SameGpo(x.GpoId, gpoId));
             Renumber(l);
+        }
+
+        public void SetLinkEnforced(string gpoId, string targetDn, bool enforced)
+        {
+            Calls.Add($"SetLinkEnforced {Gpos[gpoId].DisplayName} {targetDn} {enforced}");
+            L(targetDn).First(x => LinkOrdering.SameGpo(x.GpoId, gpoId)).Enforced = enforced;
+        }
+
+        /// <summary>
+        /// Group Policy precedence: enforced links first (the one nearest the domain root wins), then the
+        /// container's own links in link order, then each parent's, stopping at a container that blocks inheritance.
+        /// </summary>
+        public List<LinkInfo> GetInheritance(string targetDn)
+        {
+            var chain = new List<string> { AppConfig.NormalizeDn(targetDn) };
+            chain.AddRange(AppConfig.AncestorDns(targetDn));
+            var enforced = new List<LinkInfo>();
+            var normal = new List<LinkInfo>();
+            bool blocked = false;
+            foreach (var c in chain)
+            {
+                foreach (var l in L(c).Where(x => x.Enabled).OrderBy(x => x.Order))
+                {
+                    var x = l.Clone(); x.Target = c;
+                    if (l.Enforced) enforced.Add(x);
+                    else if (!blocked) normal.Add(x);
+                }
+                if (BlockedInheritance.Contains(c)) blocked = true;
+            }
+            enforced.Reverse(); // root-most enforced link wins
+            var all = enforced.Concat(normal).ToList();
+            for (int i = 0; i < all.Count; i++) all[i].Order = i + 1;
+            return all;
         }
 
         public GpoInfo ImportNewGpo(string backupRoot, string backupId, string targetName, string migrationTable = null)

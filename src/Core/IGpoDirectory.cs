@@ -72,6 +72,14 @@ namespace StigGpoManager.Core
         void SetLinkEnabled(string gpoId, string targetDn, bool enabled);
         void SetLinkOrder(string gpoId, string targetDn, int order);
         void RemoveLink(string gpoId, string targetDn);
+        /// <summary>Set-GPLink -Enforced Yes|No.</summary>
+        void SetLinkEnforced(string gpoId, string targetDn, bool enforced);
+
+        /// <summary>
+        /// Every enabled GPO link that applies to objects in the container, highest precedence first (Order 1 wins),
+        /// with Target set to the container each link is on: Get-GPInheritance's InheritedGpoLinks.
+        /// </summary>
+        List<LinkInfo> GetInheritance(string targetDn);
 
         /// <summary>Creates a NEW GPO named <paramref name="targetName"/> from a backup. Must fail if the name exists.</summary>
         /// <param name="migrationTable">Optional .migtable path passed to Import-GPO -MigrationTable.</param>

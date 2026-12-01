@@ -12,8 +12,10 @@ namespace StigGpoManager.Core
         public bool Enabled { get; set; }
         public bool Enforced { get; set; }
         public int Order { get; set; }
+        /// <summary>For inherited links (GetInheritance): the container the link is on. Order is then the precedence (1 wins).</summary>
+        public string Target { get; set; }
 
-        public LinkInfo Clone() => new LinkInfo { GpoId = GpoId, GpoName = GpoName, Enabled = Enabled, Enforced = Enforced, Order = Order };
+        public LinkInfo Clone() => new LinkInfo { GpoId = GpoId, GpoName = GpoName, Enabled = Enabled, Enforced = Enforced, Order = Order, Target = Target };
         public override string ToString() => $"{Order}. {GpoName}{(Enabled ? "" : " (disabled)")}{(Enforced ? " (enforced)" : "")}";
     }
 

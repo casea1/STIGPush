@@ -109,7 +109,6 @@ namespace StigGpoManager.Tests
             AppConfig.FromJson(@"{ ""Domain"": ""lab.test"", ""ExceptionPrefix"": ""DoD X"", ""DisaGpoPrefix"": ""DoD "", ""WorkingFolder"": ""relative\\path"",
                 ""Mappings"": [ { ""Match"": ""(unclosed"", ""NameTemplate"": ""DoD Thing"", ""ProdTargets"": [""OU=X,DC=other,DC=com""] } ], ""Typo"": 1 }", issues);
             var text = string.Join("\n", issues);
-            Assert.Contains("overlap", text);
             Assert.Contains("absolute path", text);
             Assert.Contains("not a valid regex", text);
             Assert.Contains("{Version} exactly once", text);

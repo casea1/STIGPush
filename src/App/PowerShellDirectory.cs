@@ -255,6 +255,29 @@ catch { if ($_.Exception.Message -match 'not found|no such object|cannot find an
         public void RemoveLink(string gpoId, string targetDn) =>
             Invoke("Remove-GPLink", Gp("Guid", ToGuid(gpoId), "Target", targetDn));
 
+        public void SetLinkEnforced(string gpoId, string targetDn, bool enforced) =>
+            Invoke("Set-GPLink", Gp("Guid", ToGuid(gpoId), "Target", targetDn, "Enforced", enforced ? "Yes" : "No"));
+
+        public List<LinkInfo> GetInheritance(string targetDn)
+        {
+            var inh = Invoke("Get-GPInheritance", Gp("Target", targetDn)).First();
+            var links = new List<LinkInfo>();
+            if (Prop(inh, "InheritedGpoLinks") is IEnumerable e)
+            {
+                foreach (var raw in e)
+                {
+                    var l = PSObject.AsPSObject(raw);
+                    links.Add(new LinkInfo
+                    {
+                        GpoId = GuidStr(Prop(l, "GpoId")), GpoName = Str(l, "DisplayName"),
+                        Enabled = Bool(l, "Enabled"), Enforced = Bool(l, "Enforced"),
+                        Order = Convert.ToInt32(Prop(l, "Order")), Target = Str(l, "Target"),
+                    });
+                }
+            }
+            return links.Where(l => l.Enabled).OrderBy(l => l.Order).ToList();
+        }
+
         public GpoInfo ImportNewGpo(string backupRoot, string backupId, string targetName, string migrationTable = null)
         {
             // Rule 1: never import over an existing GPO. -CreateIfNeeded would silently overwrite one.

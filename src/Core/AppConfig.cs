@@ -126,11 +126,17 @@ namespace StigGpoManager.Core
         public string AuditLogPath => Path.Combine(WorkingFolder, "audit.log");
         public string ExceptionsRegisterPath => Path.Combine(WorkingFolder, "exceptions.json");
 
-        public bool IsExceptionGpo(string name) =>
-            !string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(ExceptionPrefix) && name.StartsWith(ExceptionPrefix, StringComparison.OrdinalIgnoreCase);
+        /// <summary>
+        /// A site GPO is every GPO that is not a DISA GPO: the site's own policies (BitLocker, banners, logon rights...)
+        /// that set and override DISA settings. They are always kept above the DISA GPOs on the same OU.
+        /// </summary>
+        public bool IsSiteGpo(string name) => !string.IsNullOrEmpty(name) && !IsDisaGpo(name);
+
+        /// <summary>Older name for <see cref="IsSiteGpo"/> (site GPOs were called exception GPOs).</summary>
+        public bool IsExceptionGpo(string name) => IsSiteGpo(name);
 
         public bool IsDisaGpo(string name) =>
-            !string.IsNullOrEmpty(name) && !IsExceptionGpo(name) &&
+            !string.IsNullOrEmpty(name) &&
             ((!string.IsNullOrEmpty(DisaGpoPrefix) && name.StartsWith(DisaGpoPrefix, StringComparison.OrdinalIgnoreCase))
              || Mappings.Any(m => m.VersionOfName(name) != null));
 
@@ -229,13 +235,8 @@ namespace StigGpoManager.Core
                 issues.Add(Err("Domain must be the DNS name of the domain, e.g. lab.example.mil."));
             if (string.IsNullOrWhiteSpace(TargetDC))
                 issues.Add(Err("TargetDC must be 'auto-pdc' or the FQDN of a domain controller."));
-            if (string.IsNullOrWhiteSpace(ExceptionPrefix))
-                issues.Add(Err("ExceptionPrefix is required (e.g. \"SITE - \"); it identifies site exception GPOs, which must always win."));
             if (string.IsNullOrWhiteSpace(DisaGpoPrefix))
                 issues.Add(Err("DisaGpoPrefix is required (e.g. \"DoD \")."));
-            if (!string.IsNullOrWhiteSpace(ExceptionPrefix) && !string.IsNullOrWhiteSpace(DisaGpoPrefix) &&
-                (ExceptionPrefix.StartsWith(DisaGpoPrefix, StringComparison.OrdinalIgnoreCase) || DisaGpoPrefix.StartsWith(ExceptionPrefix, StringComparison.OrdinalIgnoreCase)))
-                issues.Add(Err("ExceptionPrefix and DisaGpoPrefix overlap; they must distinguish exception GPOs from DISA GPOs."));
             if (string.IsNullOrWhiteSpace(WorkingFolder))
                 issues.Add(Err("WorkingFolder is required (local path or UNC). Remember to double backslashes in JSON."));
             else if (!IsRootedPath(WorkingFolder))
@@ -270,8 +271,6 @@ namespace StigGpoManager.Core
                         issues.Add(Err($"{label}: NameTemplate must contain {{Version}} exactly once, so each release gets a new GPO name."));
                     if (!seenTemplates.Add(m.NameTemplate))
                         issues.Add(Err($"{label}: NameTemplate is used by more than one mapping."));
-                    if (IsExceptionGpo(m.NameTemplate))
-                        issues.Add(Err($"{label}: NameTemplate starts with the ExceptionPrefix; DISA GPOs must not look like exception GPOs."));
                     if (!string.IsNullOrEmpty(DisaGpoPrefix) && !m.NameTemplate.StartsWith(DisaGpoPrefix, StringComparison.OrdinalIgnoreCase))
                         issues.Add(Warn($"{label}: NameTemplate does not start with DisaGpoPrefix '{DisaGpoPrefix}'."));
                     if (m.NameTemplate.Length > 250)
@@ -317,6 +316,15 @@ namespace StigGpoManager.Core
             var dn = DomainToDn(parts[0]);
             foreach (var ou in parts.Skip(1)) dn = "OU=" + ou.Replace(",", "\\,") + "," + dn;
             return dn;
+        }
+
+        /// <summary>"OU=Win11,OU=Workstations,DC=lab,DC=test" -&gt; "Workstations ▸ Win11"; the domain root -&gt; "Domain".</summary>
+        public static string FriendlyOu(string dn)
+        {
+            if (string.IsNullOrWhiteSpace(dn)) return "";
+            var ous = NormalizeDn(dn).Split(',').Where(p => p.StartsWith("OU=", StringComparison.OrdinalIgnoreCase) || p.StartsWith("CN=", StringComparison.OrdinalIgnoreCase))
+                                     .Select(p => p.Substring(3)).Reverse().ToList();
+            return ous.Count == 0 ? "Domain" : string.Join(" ▸ ", ous);
         }
 
         public static bool DnEquals(string a, string b) =>

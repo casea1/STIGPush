@@ -47,7 +47,8 @@ namespace StigGpoManager.Tests
             var ex = L("SITE - Server Exceptions", 3);
             Assert.NotEmpty(LinkOrdering.Verify(new[] { prev, other, ex }, Cfg));
             var result = LinkOrdering.PlaceNewLink(new[] { prev, other, ex }, L("DoD WinSvr2025 MS STIG Comp v1r4", 0), new[] { prev.GpoId }, Cfg);
-            Assert.Equal(new[] { "SITE - Server Exceptions", "DoD WinSvr2025 MS STIG Comp v1r4", "DoD WinSvr2025 MS STIG Comp v1r3", "Site Baseline" }, Names(result));
+            // Every non-DISA GPO is a site GPO: both stay above DISA, in their existing relative order.
+            Assert.Equal(new[] { "Site Baseline", "SITE - Server Exceptions", "DoD WinSvr2025 MS STIG Comp v1r4", "DoD WinSvr2025 MS STIG Comp v1r3" }, Names(result));
             Assert.Empty(LinkOrdering.Verify(result, Cfg));
         }
 
@@ -101,7 +102,7 @@ namespace StigGpoManager.Tests
             var other = L("Site Baseline", 6);
             var snapshot = new[] { ex.GpoId, ms.GpoId, edge.GpoId, other.GpoId };
             var result = LinkOrdering.RestoreOrder(new[] { ex, msNew, ms, edgeNew, edge, other }, snapshot, new[] { msNew.GpoId }, Cfg);
-            Assert.Equal(new[] { "SITE - X", "DoD WinSvr2025 MS STIG Comp v1r3", "DoD Edge v2r2", "DoD Edge v2r1", "Site Baseline", "DoD WinSvr2025 MS STIG Comp v1r4" }, Names(result));
+            Assert.Equal(new[] { "SITE - X", "Site Baseline", "DoD WinSvr2025 MS STIG Comp v1r3", "DoD Edge v2r2", "DoD Edge v2r1", "DoD WinSvr2025 MS STIG Comp v1r4" }, Names(result));
         }
     }
 }
