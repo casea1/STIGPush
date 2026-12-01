@@ -32,10 +32,11 @@ namespace StigGpoManager.Core
 
     /// <summary>
     /// Pure link-order logic. Rules:
-    ///  - Every exception GPO (ExceptionPrefix) is above every DISA GPO on the same OU.
+    ///  - Existing links are never moved: the order an admin set in GPMC is kept (a site GPO may be below the DISA
+    ///    GPOs on purpose, e.g. the Default Domain Policy with the account policies).
     ///  - A new DISA version goes directly above the previous version of the same mapping;
-    ///    with no previous version on the OU it goes directly below the last exception GPO.
-    ///  - Other links keep their relative order.
+    ///    with no previous version on the OU it goes directly above the first DISA GPO there, or at the
+    ///    bottom when the OU has none.
     /// </summary>
     public static class LinkOrdering
     {
@@ -84,11 +85,11 @@ namespace StigGpoManager.Core
             }
             else
             {
-                int lastException = seq.FindLastIndex(l => Classify(l, config) == LinkClass.Exception);
-                index = lastException + 1;
+                int firstDisa = seq.FindIndex(l => Classify(l, config) == LinkClass.Disa);
+                index = firstDisa >= 0 ? firstDisa : seq.Count;
             }
             seq.Insert(index, toInsert);
-            return Renumber(MakeCompliant(seq, config));
+            return Renumber(seq);
         }
 
         /// <summary>
@@ -113,13 +114,8 @@ namespace StigGpoManager.Core
         {
             var seq = Sorted(links);
             var problems = new List<string>();
-            foreach (var ex in seq.Where(l => Classify(l, config) == LinkClass.Exception))
-            {
-                foreach (var d in seq.Where(l => Classify(l, config) == LinkClass.Disa && l.Order < ex.Order))
-                    problems.Add($"Site GPO '{ex.GpoName}' (order {ex.Order}) is below DISA GPO '{d.GpoName}' (order {d.Order}).");
-            }
             foreach (var d in seq.Where(l => l.Enforced && Classify(l, config) == LinkClass.Disa))
-                problems.Add($"DISA GPO '{d.GpoName}' link is Enforced; enforced links override exception GPOs on child OUs.");
+                problems.Add($"DISA GPO '{d.GpoName}' link is Enforced; enforced links override site GPOs on child OUs.");
             if (newGpoId != null)
             {
                 var newLink = seq.FirstOrDefault(l => SameGpo(l.GpoId, newGpoId));
@@ -208,7 +204,7 @@ namespace StigGpoManager.Core
             // non-rolled-back unanchored links first, then rolled-back ones at the very bottom
             result.AddRange(unanchored);
             result.AddRange(tail);
-            return MakeCompliant(result, config);
+            return Renumber(result);
         }
 
         public static string Describe(IEnumerable<LinkInfo> links) =>

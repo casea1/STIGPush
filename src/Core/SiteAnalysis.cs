@@ -175,11 +175,16 @@ namespace StigGpoManager.Core
             var list = inheritance.Where(l => !remove.Contains(LinkOrdering.NormalizeGuid(l.GpoId)) && !LinkOrdering.SameGpo(l.GpoId, newLink.GpoId)).Select(l => l.Clone()).ToList();
             var t = AppConfig.NormalizeDn(linkedOn);
             int insertAt;
+            // Where the tool links it (LinkOrdering.PlaceNewLink): in place of the version it replaces, else directly above
+            // the first DISA GPO on that OU, else after that OU's links. Existing links are never moved.
+            var replacedAt = inheritance.FindIndex(l => remove.Contains(LinkOrdering.NormalizeGuid(l.GpoId)) && !l.Enforced && AppConfig.DnEquals(l.Target, t));
             var block = Enumerable.Range(0, list.Count).Where(i => !list[i].Enforced && AppConfig.DnEquals(list[i].Target, t)).ToList();
-            if (block.Count > 0)
+            if (replacedAt >= 0)
+                insertAt = Math.Min(inheritance.Take(replacedAt).Count(l => !remove.Contains(LinkOrdering.NormalizeGuid(l.GpoId)) && !LinkOrdering.SameGpo(l.GpoId, newLink.GpoId)), list.Count);
+            else if (block.Count > 0)
             {
-                var lastSite = block.Where(i => cfg.IsSiteGpo(list[i].GpoName)).DefaultIfEmpty(-1).Max();
-                insertAt = lastSite >= 0 ? lastSite + 1 : block.First();
+                var firstDisa = block.Where(i => cfg.IsDisaGpo(list[i].GpoName)).DefaultIfEmpty(-1).Min();
+                insertAt = firstDisa >= 0 ? firstDisa : block.Max() + 1;
             }
             else
             {

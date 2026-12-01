@@ -117,14 +117,14 @@ Screenshots are taken automatically on a Windows build machine in demo mode (`/s
 ## Site GPOs and precedence
 
 A **site GPO** is any GPO linked in the domain whose name is not a DISA GPO (the `DisaGpoPrefix`,
-normally `DoD `, or any version of a STIG in use): `SITE - ALL - Bitlocker`, a wallpaper GPO, and so
-on. No naming rule is needed. On every OU the tool links to, site GPOs are kept above the DISA GPOs.
+normally `DoD `, or any version of a STIG in use): `SITE - ALL - Bitlocker`, a wallpaper GPO, the
+Default Domain Policy, and so on. No naming rule is needed, and the tool does not reorder them.
 
 What machines get is read from Active Directory (`Get-GPInheritance`), the way Group Policy applies
 it: enforced links first (the one nearest the domain root wins), then links on the OU itself in link
 order, then those inherited from parent OUs, nearest first, stopping at blocked inheritance. For a new
-version that is not linked yet, the tool works out the order it will have once linked (below the site
-GPOs on its OU, in place of the version it replaces). OUs below a STIG's OU that have site GPOs of
+version that is not linked yet, the tool works out the order it will have once linked (in place of the
+version it replaces). OUs below a STIG's OU that have site GPOs of
 their own are checked too. **Site GPOs** (top bar) lists each one with its settings, who else sets
 them, and what machines get. Reports are cached by GPO and modification time, so reading again is quick.
 
@@ -220,10 +220,12 @@ StigGpoManager.exe cli version
 
 ## How link order is decided
 
-On every OU the tool links to, **every site GPO is above every DISA GPO**. A site GPO found below a
-DISA GPO there is moved up and the move is reported. A new DISA version goes **directly above its
-previous version**; if there is none on that OU, directly below the last site GPO. Other links keep their order. The
-order is re-read after every change and verified, and an Enforced DISA link is reported.
+**The tool never moves links you have ordered.** A new DISA version goes **directly above its previous
+version** (taking its place); a new STIG goes directly above the first DISA GPO on that OU, or at the
+bottom if the OU has none. Everything else keeps its order: a site GPO you put below the DISA GPOs on
+purpose stays there. A site GPO only moves when you choose **Fix > Link above the DISA GPOs**. The
+order is re-read after every change and verified, and an Enforced DISA link is reported. Link order 1
+is the highest precedence: on one OU, the lower number wins.
 
 ## Building from source
 

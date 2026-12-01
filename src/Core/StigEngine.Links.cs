@@ -146,10 +146,14 @@ namespace StigGpoManager.Core
             var problems = LinkOrdering.Verify(links, Config, newShouldBeLinked ? item.NewGpoId : null, item?.OlderVersionIds);
             if (problems.Count == 0) { Ok($"  Verified order on {target}."); return problems; }
 
+            if (!newShouldBeLinked)
+            {
+                // Nothing of ours to place here: report, never reorder the admin's links.
+                foreach (var p in problems) Warn($"  {target}: {p}");
+                return new List<string>();
+            }
             foreach (var p in problems) Warn($"  {target}: {p} - fixing.");
-            var desired = newShouldBeLinked
-                ? LinkOrdering.PlaceNewLink(links, NewLinkFor(item), item.OlderVersionIds, Config)
-                : LinkOrdering.MakeCompliant(links, Config);
+            var desired = LinkOrdering.PlaceNewLink(links, NewLinkFor(item), item.OlderVersionIds, Config);
             ApplyOrder(run, phase, item, target, desired);
             var after = Directory.GetLinks(target);
             var remaining = LinkOrdering.Verify(after, Config, newShouldBeLinked ? item.NewGpoId : null, item?.OlderVersionIds);

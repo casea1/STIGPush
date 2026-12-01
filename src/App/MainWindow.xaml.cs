@@ -372,7 +372,7 @@ namespace StigGpoManager
             {
                 facts.Add(new FactRow { Name = "Domain", Detail = c.Domain + "  (DC " + (_session.Directory?.Server ?? c.TargetDC) + ")" });
                 facts.Add(new FactRow { Name = "DISA GPOs", Detail = $"Names starting with \"{c.DisaGpoPrefix}\", and every version of a STIG in use" });
-                facts.Add(new FactRow { Name = "Site GPOs", Detail = "Every other GPO linked in the domain. Kept above the DISA GPOs on the same OU." });
+                facts.Add(new FactRow { Name = "Site GPOs", Detail = "Every other GPO linked in the domain. Their link order is never changed; a new DISA version takes its previous version's place." });
                 facts.Add(new FactRow { Name = "Pilot", Detail = $"{c.SoakDays} days" + (string.IsNullOrEmpty(c.PilotGroup) ? "" : $" · pilot group {c.PilotGroup} where a STIG has no pilot OU") });
                 facts.Add(new FactRow { Name = "Scan results before push", Detail = c.RequireScanGate ? "Required" : "Optional" });
                 facts.Add(new FactRow { Name = "Working folder", Detail = c.WorkingFolder });

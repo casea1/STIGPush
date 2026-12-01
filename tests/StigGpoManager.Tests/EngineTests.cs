@@ -115,8 +115,8 @@ namespace StigGpoManager.Tests
             Assert.Contains(promotePlan.Changes, c => c.Kind == "Disable" && c.Description.Contains(Old));
             _engine.ExecutePromote(run, "PROMOTE");
 
-            Assert.Equal(new[] { Ex, Other, New, Old + " (off)", Older + " (off)" }, _ad.OrderNames(TestData.ProdOu)); // site GPOs kept above DISA
-            Assert.Equal(new[] { Ex, New, Old + " (off)" }, _ad.OrderNames(TestData.AdminOu)); // exception moved above DISA
+            Assert.Equal(new[] { Ex, New, Old + " (off)", Other, Older + " (off)" }, _ad.OrderNames(TestData.ProdOu)); // new version in place of the old; nothing else moves
+            Assert.Equal(new[] { New, Old + " (off)", Ex }, _ad.OrderNames(TestData.AdminOu)); // the site GPO below DISA stays there
             Assert.Empty(_ad.OrderNames(TestData.PilotOu));                                    // pilot-only link removed
             Assert.True(_ad.Gpos.ContainsKey(_ad.IdOf(Old)));                                   // disabled, not deleted
             Assert.Equal(RunPhase.Promoted, run.Phase);
@@ -131,8 +131,8 @@ namespace StigGpoManager.Tests
             var rbPlan = _engine.PlanRollback(run);
             Assert.Empty(rbPlan.Blockers);
             _engine.ExecuteRollback(run);
-            Assert.Equal(new[] { Ex, Other, Old, Older + " (off)", New + " (off)" }, _ad.OrderNames(TestData.ProdOu));
-            Assert.Equal(new[] { Ex, Old, New + " (off)" }, _ad.OrderNames(TestData.AdminOu));
+            Assert.Equal(new[] { Ex, Old, Other, Older + " (off)", New + " (off)" }, _ad.OrderNames(TestData.ProdOu)); // the order before the update
+            Assert.Equal(new[] { Old, Ex, New + " (off)" }, _ad.OrderNames(TestData.AdminOu));
             Assert.Equal(RunPhase.RolledBack, run.Phase);
 
             // Every change is in the append-only audit log
