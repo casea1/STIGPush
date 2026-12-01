@@ -18,9 +18,6 @@ namespace StigGpoManager
             try
             {
                 Directory.CreateDirectory(folder);
-                // Lay out at the screenshot size, so star-sized columns are computed for it.
-                WindowState = WindowState.Normal; Left = 0; Top = 0; Width = 1440; Height = 920;
-                UpdateLayout();
                 foreach (var g in FindChildren<DataGrid>(this)) { g.EnableRowVirtualization = false; g.EnableColumnVirtualization = false; }
                 await WaitIdle(() => _lastPreflight != null && _analysis != null);
                 ShowView(HomeView);
