@@ -1,13 +1,14 @@
 # STIG GPO Manager
 
-**The quarterly DISA STIG GPO update, in four steps: Prepare, Review, Pilot, Promote.**
+**Import DISA's quarterly GPO package, see where it meets your own GPOs, pilot it, push it.**
 
-Drop in DISA's GPO package. The tool imports each GPO as a new, versioned GPO, shows exactly what
-changed against the version in use and against your site exception GPOs, pilots it, and promotes it.
-Exception GPOs always stay on top, the old version is disabled (not deleted) so rollback is one click,
-and every change is written to an append-only audit log. A calendar on the home screen shows every
-quarterly update (past, current and the next DISA release) and where the current one is, including
-the pilot soak countdown.
+Drop in DISA's GPO package. The tool shows the updates for the DISA STIGs you already use and lets you
+add new ones (Chrome, Office, Adobe ...). Every DISA GPO is imported as a new, versioned GPO and
+compared with your **site GPOs** (every other GPO linked in the domain) using real Group Policy
+precedence: for each setting both set, it shows the value machines get and why. Settings DISA would
+override are one click from a fix. Then a pilot of a week or so, and a push to production. The old
+version's links are turned off (not deleted) so roll back is one step, and every change is written to
+an append-only audit log, shown as the **Change log**.
 
 Built for air-gapped, accredited networks: no internet access, no telemetry, nothing downloaded at
 run time and no third-party DLLs. It uses only what ships with Windows Server 2025 / Windows 11:
@@ -15,15 +16,17 @@ run time and no third-party DLLs. It uses only what ships with Windows Server 20
 
 **[Download the latest release](https://github.com/casea1/STIGPush/releases)** (`StigGpoManager-Setup-<version>.exe`)
 
-> Test a full quarter in a lab domain before production use. The same build works in both; only the
+> Test a full update in a lab domain before production use. The same build works in both; only the
 > configuration differs, and the setup wizard detects it for each domain.
 
-![Home: quarterly calendar, current update, history](docs/screenshots/01-home.png)
+![Home: DISA STIGs in use and site GPOs](docs/screenshots/01-home.png)
 
 ## Contents
 
 - [Install](#install)
 - [Using it each quarter](#using-it-each-quarter)
+- [Site GPOs and precedence](#site-gpos-and-precedence)
+- [Central Store templates](#central-store-templates)
 - [Rolling back](#rolling-back)
 - [Settings reference](#settings-reference)
 - [Where data lives](#where-data-lives)
@@ -39,10 +42,10 @@ run time and no third-party DLLs. It uses only what ships with Windows Server 20
 2. Run it on the **PDC emulator** of each network (or a management server with RSAT). It installs to
    `C:\Program Files\StigGpoManager`, adds a Start menu entry (plus a **demo** entry that runs on a
    simulated domain), appears in **Programs and Features**, and optionally shows a status icon in the
-   notification area at logon ("Pilot - day 9 of 14").
-3. The first start opens the **setup wizard**. It detects the domain, PDC, OU tree, your
-   exception-GPO prefix (from existing GPO names), a pilot group, and one mapping per DISA GPO you
-   already have linked. Check each page and save. Nothing in AD is changed by setup.
+   notification area at logon ("Pilot - day 4 of 7").
+3. The first start opens the **setup wizard**. It detects the domain, PDC, OU tree, a pilot group, and
+   one mapping per DISA GPO you already have linked (the **DISA STIGs in use**). Check each page and
+   save. Nothing in AD is changed by setup. Home shows a short checklist until setup is complete.
 
 The same setup file **upgrades** an installed copy, keeping the configuration, history and audit log.
 Uninstalling keeps them too (they are audit evidence). Silent install: `StigGpoManager-Setup-<version>.exe /VERYSILENT /TASKS=tray`.
@@ -57,35 +60,41 @@ setup file with your code-signing certificate if you have one, or add an AppLock
 ## Using it each quarter
 
 Nothing in Active Directory changes until you confirm it. Every change first opens a window that
-lists exactly what will happen, including the before/after link order on each OU. Promote and Delete
-also make you type `PROMOTE` / `DELETE`.
+lists exactly what will happen, including the before/after link order on each OU. Push and Delete
+also make you type `PUSH` / `DELETE`.
 
-**Home** shows the calendar, the **current update** with one **Continue** button, domain **health**,
-and the **history** of past updates (open, report, roll back, close). Click **New quarterly update**
-when DISA's package has been transferred in.
+**Home** lists the DISA STIGs in use (version, where linked, what the newest package brings, how many
+settings overlap site GPOs and how many of those DISA overrides) and your site GPOs. Double-click a
+STIG for its versions over time, overlaps and history.
 
-| Stage | What you do | Changes AD? |
+| Step | What you do | Changes AD? |
 |---|---|---|
-| **1. Prepare** | Drop the zip. The tool shows its SHA-256 (paste the expected hash to compare), lists every GPO in the package and the name each will get, e.g. `DoD WinSvr2025 MS STIG Comp v1r4`. Red rows match none of your mappings: pick one, or use *Use suggested mappings*. Click **Import**. | Backs up every GPO, updates the Central Store if newer templates are in the package (never downgrades), and creates the new GPOs. Never overwrites an existing GPO; links nothing. |
-| **2. Review** | Read the flagged rows; the full HTML/CSV report is saved. **Red**: a user right or restricted group that one of your exception GPOs replaces (its list must contain every STIG entry). **Yellow**: an exception that may need review or may no longer be needed. | No |
-| **3. Pilot** | Click **Start pilot**, then gpupdate and scan the pilot machines and test. Drop SCC / Evaluate-STIG results (CKL, CKLB, XCCDF) here: open findings, and rules the scanner reported as *error*, block Promote unless they're in the exceptions register. A host where no rule was evaluated at all (every result error or not checked) also blocks: that scan didn't really run. The soak countdown runs; you can close the tool and come back. | Links the new GPOs to the pilot OUs (or at production, filtered to the pilot group), below your exception GPOs. |
-| **4. Promote** | Click **Promote to production** and type PROMOTE, then refresh policy on the listed computers. | Links the new GPOs to production, disables the old version's links (kept for rollback), removes pilot links. |
+| **Import** | Click **Import DISA package...** and pick the zip (paste the expected SHA-256 to compare). The tool lists **updates for STIGs you use** (ticked) and **new STIGs** in the package: tick one and choose its production and pilot OUs to start using it. Local Policy copies, versions already in AD and older ones are listed as not imported. Click **Import and compare with site GPOs**. | Backs up every GPO, updates the Central Store if the package has newer templates (by each template's revision; never downgrades), and creates the new GPOs. Never overwrites an existing GPO; links nothing. |
+| **Compare** | Every setting a new DISA GPO and a site GPO both set, grouped by GPO: **Overridden by DISA** (machines get DISA's value), **Check** (a site list such as a user right replaces DISA's but lacks entries DISA requires), **New from DISA** (settings only DISA sets that are new or changed in this version), **Site GPO applies**. Each row says why (link order, OU depth, enforcement). Select a row and click **Fix...**. | Only if you fix something (see below). |
+| **Pilot** | Click **Start pilot**. The day strip counts the pilot (7 days by default). Run gpupdate on the pilot machines, test, and add SCC / Evaluate-STIG results if your process needs them. **Log a problem** records what broke and which setting caused it; **Log and keep site value** also writes the value machines had into a site GPO. | Links the new GPOs to the pilot OUs (or production, filtered to the pilot group), below your site GPOs. |
+| **Push** | When the pilot is over, click **Push** and type PUSH, then refresh policy on the listed computers. **Push early** is there if you need it. | Links the new GPOs to production, turns off the old version's links (kept for roll back), removes pilot links. |
 
-Next quarter, **Clean up old versions** (on Home) lists DISA GPOs two or more versions old with no
-enabled links. The newest and the one before it (your rollback) are always kept. Each one is backed up,
-then deleted.
+**Fix** offers what fits the setting:
+- **Link the site GPO above the DISA GPOs** on that OU (all its settings then win there);
+- **Enforce** the site GPO's link;
+- **Write the value** into a site GPO that already wins on that OU: security settings (user rights,
+  security options, account policies) are copied in the GPO's `GptTmpl.inf` with its version bumped;
+  Administrative Template settings are copied with `Set-GPRegistryValue`, found through the Central
+  Store's ADMX files. The target GPO is backed up first, DISA GPOs are never edited, and the value is
+  read back;
+- **Add DISA's missing entries** to a site list (Check rows);
+- **Leave it** (recorded in the change log).
 
-**Tools** (top bar): **Exceptions**, the register of accepted deviations used by the scan gate
-(V-ID, justification, POA&M reference); **Audit log**; **Health**, with the pre-flight checks
-(modules, rights, PDC, Central Store, OUs, optional dcdiag) and the setup wizard.
+**Old versions:** a DISA GPO's page has **Delete old versions...**. The version in use and the one
+before it (your roll back) are always kept, and anything still linked; each one is backed up, then deleted.
 
 **Things to know**
 - **Matching uses the GPO names inside DISA's package**, not the computer you run on. DISA
   abbreviates differently between products ("WinSvr 2025 MS STIG Comp" vs "Member Server ...
   Computer"); mappings match either form.
-- **Exceptions inherited from a parent OU.** A GPO linked directly on a pilot OU beats GPOs inherited
-  from its parent, so during an OU-based pilot an exception linked only on the parent OU loses on pilot
-  machines. The tool warns about this. Link the exception to the pilot OU too, or use group-based pilot.
+- **Site GPOs inherited from a parent OU.** A GPO linked directly on a pilot OU beats GPOs inherited
+  from its parent, so during an OU-based pilot a site GPO linked only on the parent OU loses on pilot
+  machines. The tool warns about this. Link the site GPO to the pilot OU too, or use group-based pilot.
 - **Single-DC domains.** Changes to the Domain Controllers OU require confirming a fresh system-state backup.
 - Every screen can be tried on a simulated domain: Start menu > **STIG GPO Manager (demo)**, or `StigGpoManager.exe /demo`.
 
@@ -94,23 +103,47 @@ then deleted.
 
 | | |
 |---|---|
-| ![](docs/screenshots/02-prepare.png) 1. Prepare | ![](docs/screenshots/03-review.png) 2. Review |
-| ![](docs/screenshots/04-pilot.png) 3. Pilot (soak countdown, scan gate) | ![](docs/screenshots/05-promote.png) 4. Promote |
-| ![](docs/screenshots/06-confirm.png) Every change is shown before it happens | ![](docs/screenshots/09-setup-3.png) Setup wizard: detected mappings |
-| ![](docs/screenshots/07-setup-1.png) Setup: domain | ![](docs/screenshots/08-setup-2.png) Setup: naming and folders |
-| ![](docs/screenshots/11-exceptions.png) Exceptions register | ![](docs/screenshots/13-health.png) Health |
-| ![](docs/screenshots/12-audit-log.png) Audit log | ![](docs/screenshots/14-cleanup.png) Clean up old versions |
+| ![](docs/screenshots/02-import-package.png) Import: updates and new STIGs | ![](docs/screenshots/03-compare.png) Compare with site GPOs |
+| ![](docs/screenshots/04-fix-overridden.png) Fix a setting DISA overrides | ![](docs/screenshots/05-pilot.png) Pilot |
+| ![](docs/screenshots/06-push.png) Every change is shown before it happens | ![](docs/screenshots/07-done.png) Pushed |
+| ![](docs/screenshots/08-site-gpos.png) Site GPOs | ![](docs/screenshots/09-stig-detail.png) A DISA GPO over time |
+| ![](docs/screenshots/10-change-log.png) Change log | ![](docs/screenshots/11-settings.png) Settings and domain checks |
+| ![](docs/screenshots/12-central-store.png) Central Store | ![](docs/screenshots/13-add-templates.png) Add in-house templates |
+| ![](docs/screenshots/14-setup-1.png) Setup: domain | ![](docs/screenshots/16-setup-3.png) Setup: DISA STIGs in use |
 
 Screenshots are taken automatically on a Windows build machine in demo mode (`/screenshots`).
 </details>
 
+## Site GPOs and precedence
+
+A **site GPO** is any GPO linked in the domain whose name is not a DISA GPO (the `DisaGpoPrefix`,
+normally `DoD `, or any version of a STIG in use): `SITE - ALL - Bitlocker`, a wallpaper GPO, and so
+on. No naming rule is needed. On every OU the tool links to, site GPOs are kept above the DISA GPOs.
+
+What machines get is read from Active Directory (`Get-GPInheritance`), the way Group Policy applies
+it: enforced links first (the one nearest the domain root wins), then links on the OU itself in link
+order, then those inherited from parent OUs, nearest first, stopping at blocked inheritance. For a new
+version that is not linked yet, the tool works out the order it will have once linked (below the site
+GPOs on its OU, in place of the version it replaces). OUs below a STIG's OU that have site GPOs of
+their own are checked too. **Site GPOs** (top bar) lists each one with its settings, who else sets
+them, and what machines get. Reports are cached by GPO and modification time, so reading again is quick.
+
+## Central Store templates
+
+**Central Store** (top bar) lists every ADMX template with where it came from (a DISA package, an
+in-house zip, or already there), its revision and date. **Add templates...** takes a zip (or folder) of
+your own ADMX/ADML files, for example in-house tools, compares each file's `revision` with the store's
+(file dates only when a revision is missing), backs up the whole store, and copies only what is new or
+newer. A store copy that is newer is kept unless you tick it. No GPO is changed. Templates from DISA's
+package are handled the same way during Import.
+
 ## Rolling back
 
-**Roll back this update** (in the update) or **Roll back** (in History) uses what the tool recorded,
+**Roll back...** (after a push) or **Stop pilot...** (during the pilot) uses what the tool recorded,
 not guesswork. Before the update first changed an OU, it saved that OU's link order. Rollback
 re-enables the old version's links first, so no OU is left without a STIG GPO, then disables the new
-version's links and restores the recorded order. Exception GPOs still stay on top. It works after
-Pilot or after Promote, and from the command line:
+version's links and restores the recorded order. Site GPOs still stay on top. It works after
+the pilot or after the push, and from the command line:
 `StigGpoManager.exe cli rollback --run <id> --whatif`, then `--yes`.
 
 Without the tool, the run report's *Link changes* table lists every OU with its link order before and
@@ -125,13 +158,13 @@ You rarely need to edit it by hand; if you do, problems are listed under **Healt
 |---|---|
 | `Domain` | DNS name of the domain. Every target OU must be inside it, so a lab config can't run against production. |
 | `TargetDC` | `auto-pdc` (default) sends every change to the PDC emulator; or a DC FQDN. |
-| `ExceptionPrefix` | Name prefix of your exception GPOs, e.g. `SITE - `. They always stay above DISA GPOs. |
+| `ExceptionPrefix` | Optional, no longer needed: every GPO that is not a DISA GPO is a site GPO. |
 | `DisaGpoPrefix` | Name prefix of DISA GPOs, normally `DoD `. |
 | `WorkingFolder` | Run history, backups, reports, exceptions register and audit log. Local path or UNC. |
 | `Language` | ADML language copied to the Central Store, e.g. `en-US`. |
 | `PilotGroup` | Group for group-based pilot (mappings without pilot OUs). |
-| `SoakDays` | Pilot soak length shown on the calendar and tray. Default 14. |
-| `RequireScanGate` | Block Promote until pilot scan results pass. Default `true`. |
+| `SoakDays` | Length of the pilot in days (the day strip, the tray, when Push opens). Default 14; 7 suits a weekly pilot. |
+| `RequireScanGate` | Block Push until pilot scan results pass (open findings must be accepted exceptions). Default `true`. |
 | `WriteGpoComment` | Write package, version and import date into each new GPO's comment. Default `true`. |
 | `MigrationTable` | `auto` (default): when DISA's backups name groups from DISA's own domain (Domain Admins, Enterprise Admins...), the import maps them to this domain's groups with a migration table (shown in the Import confirmation, saved with the run). `none`: import unchanged. Or the path of a `.migtable` made in the GPMC Migration Table Editor. |
 | `CentralStorePath` | Only if the Central Store isn't at `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions`. |
@@ -156,13 +189,13 @@ a detected configuration.
   packages\  backups\  reports\
 ```
 
-The run report (**Report** in History) collects it all for the SSP / POA&M: package and hash, GPOs,
+The run report (`cli report --run <id>`) collects it all for the SSP / POA&M: package and hash, GPOs,
 every link change, confirmations, backups, scan evidence and gate outcome, and that update's audit entries.
 
 ## Command line
 
 Run from an elevated console. Commands that change AD print their plan and act only with `--yes`
-(or `--confirm PROMOTE` / `--confirm DELETE`); `--whatif` never acts. The exe is a Windows program, so in
+(or `--confirm PUSH` / `--confirm DELETE`); `--whatif` never acts. The exe is a Windows program, so in
 PowerShell pipe its output to make the shell wait and set `$LASTEXITCODE`, e.g.
 `& "C:\Program Files\StigGpoManager\StigGpoManager.exe" cli preflight | Out-Host`. That also works over
 WinRM (`Invoke-Command`). Exit codes: 0 success, 1 error, 2 blocked or confirmation needed.
@@ -177,7 +210,7 @@ StigGpoManager.exe cli import --run <id> --yes
 StigGpoManager.exe cli review --run <id>
 StigGpoManager.exe cli pilot --run <id> --yes
 StigGpoManager.exe cli import-scan --run <id> --stage Pilot <files>
-StigGpoManager.exe cli promote --run <id> --confirm PROMOTE
+StigGpoManager.exe cli promote --run <id> --confirm PUSH
 StigGpoManager.exe cli refresh --run <id> --yes
 StigGpoManager.exe cli rollback --run <id> [--gpo "<name>"] --yes
 StigGpoManager.exe cli cleanup [--delete "<name>" ... --confirm DELETE]
@@ -187,9 +220,9 @@ StigGpoManager.exe cli version
 
 ## How link order is decided
 
-On every OU, **every exception GPO is above every DISA GPO**. An exception found below a DISA GPO is
-moved up and the move is reported. A new DISA version goes **directly above its previous version**; if
-there is none on that OU, directly below the last exception GPO. Other links keep their order. The
+On every OU the tool links to, **every site GPO is above every DISA GPO**. A site GPO found below a
+DISA GPO there is moved up and the move is reported. A new DISA version goes **directly above its
+previous version**; if there is none on that OU, directly below the last site GPO. Other links keep their order. The
 order is re-read after every change and verified, and an Enforced DISA link is reported.
 
 ## Building from source
@@ -205,12 +238,13 @@ On a connected machine with the .NET 8 SDK (NuGet supplies build-time reference 
   by hand with a `release_tag` creates a draft release.
 
 ```
-src/Core/   all logic, no UI: package discovery, mapping, Central Store, GPO report diff, exception
-            cross-check, link ordering, run state, audit log, scan parsers and gate, setup detection,
-            quarterly calendar, and the workflow engine over the IGpoDirectory interface
+src/Core/   all logic, no UI: package discovery and triage, mapping, Central Store and ADMX index,
+            GPO report diff, site GPO precedence and overlap analysis, writing settings into site
+            GPOs (GptTmpl.inf, Registry.pol), link ordering, run state, audit and change log, scan
+            parsers and gate, setup detection, and the workflow engine over the IGpoDirectory interface
 src/App/    the exe: PowerShell gateway (the only code that calls GroupPolicy/AD cmdlets), WPF UI,
             setup wizard, tray, CLI, demo data
-tests/      xUnit tests (78), including whole quarterly cycles against an in-memory AD
+tests/      xUnit tests (111), including whole quarterly cycles against an in-memory AD
 packaging/  Inno Setup script
 ```
 
@@ -218,15 +252,21 @@ packaging/  Inno Setup script
 
 - **Not yet run against a real domain.** The logic and full quarterly cycles are tested against a
   simulated AD, and the exe and installer are built and exercised on Windows. The PowerShell/AD path
-  needs a full lab quarter first: prepare, pilot, promote, roll back and clean up, then check the audit log.
+  needs a full lab quarter first: import, compare, fix one overlap of each kind, pilot, push, roll back
+  and clean up, then check the change log and the site GPOs in GPMC.
 - User rights and restricted groups are compared by member SID, so DISA reordering members or printing
-  a SID instead of a name is not reported as a change. A replaced right your exception GPO lacks an
+  a SID instead of a name is not reported as a change. A replaced right your site GPO lacks an
   entry for is named with its SID.
 - A package that holds the same GPO twice (it happens with Adobe) is resolved the same way every time:
   highest version, then newest backup, then folder path; the other copy is skipped and labelled.
 - The review understands security settings (account policy, user rights, security options, restricted
   groups, services, audit), Administrative Templates, advanced audit and registry settings; other
   extensions (firewall, preferences) are compared item by item.
-- DISA GPOs are never edited, and exception GPOs are never created or changed. The tool creates new
-  GPOs from DISA's backups, links, orders, enables and disables them, sets security filtering for group
-  pilots, and deletes old versions only when you ask.
+- DISA GPOs are never edited. A site GPO is changed only by a Fix you confirm (a link, enforcement, or
+  one setting written after a backup of that GPO). The tool creates new GPOs from DISA's backups,
+  links, orders, enables and disables them, sets security filtering for group pilots, and deletes old
+  versions only when you ask.
+- Writing a value covers security template settings (user rights, security options, account and
+  Kerberos policy, event log, legacy audit, restricted group members) and registry-based settings
+  (Administrative Templates found in the Central Store's ADMX, and registry settings). Anything else
+  (advanced audit, preferences, scripts, firewall rules) is changed in GPMC; the Fix window says so.
