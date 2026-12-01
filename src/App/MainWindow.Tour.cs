@@ -194,16 +194,22 @@ namespace StigGpoManager
             {
                 root.Measure(new Size(w, h)); root.Arrange(new Rect(0, 0, w, h));
                 // Star-sized DataGrid columns keep the widths of the (smaller) real window; recompute them at this size.
+                // (No UpdateLayout here: it would lay the window out at its real size again.)
                 foreach (var g in VisualChildren<System.Windows.Controls.DataGrid>(root))
+                {
                     foreach (var c in g.Columns.Where(c => c.Width.IsStar).ToList())
                     {
                         var star = c.Width;
                         c.Width = new System.Windows.Controls.DataGridLength(1, System.Windows.Controls.DataGridLengthUnitType.Pixel);
                         c.Width = star;
                     }
-                root.UpdateLayout();
-                root.Measure(new Size(w, h)); root.Arrange(new Rect(0, 0, w, h));
-                root.UpdateLayout();
+                    g.InvalidateMeasure();
+                }
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    root.InvalidateMeasure();
+                    root.Measure(new Size(w, h)); root.Arrange(new Rect(0, 0, w, h));
+                }
             }
             var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             var bg = new DrawingVisual();
