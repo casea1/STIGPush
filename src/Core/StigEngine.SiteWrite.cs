@@ -53,12 +53,17 @@ namespace StigGpoManager.Core
             return links.Where(l => Config.IsSiteGpo(l.GpoName) && (firstDisa == null || l.Order < firstDisa.Order)).ToList();
         }
 
-        public OperationPlan PlanWriteValue(OverlapRow row, WriteValueMode mode, string targetGpoId, string targetGpoName, out ValueWrite write)
+        public OperationPlan PlanWriteValue(OverlapRow row, WriteValueMode mode, string targetGpoId, string targetGpoName, out ValueWrite write) =>
+            PlanWriteValue(row, mode, targetGpoId, targetGpoName, null, out write);
+
+        /// <param name="sourceGpoId">Where the value is read from instead of the row's site GPO (e.g. the previous DISA version, to keep its value).</param>
+        public OperationPlan PlanWriteValue(OverlapRow row, WriteValueMode mode, string targetGpoId, string targetGpoName, string sourceGpoId, out ValueWrite write)
         {
             write = new ValueWrite { Row = row, Mode = mode, TargetGpoId = targetGpoId, TargetGpoName = targetGpoName };
             var plan = new OperationPlan { Title = $"Write \"{row.Setting}\" into {targetGpoName}" };
             if (!Config.IsSiteGpo(targetGpoName)) { plan.Blockers.Add(targetGpoName + " is a DISA GPO; the tool never edits DISA GPOs."); return plan; }
-            var sourceId = mode == WriteValueMode.UseDisaValue ? row.DisaGpoId : row.SiteGpoId;
+            var sourceId = sourceGpoId ?? (mode == WriteValueMode.UseDisaValue ? row.DisaGpoId : row.SiteGpoId);
+            if (sourceId == null) { plan.Blockers.Add("No GPO holds the value to keep."); return plan; }
             var source = SettingIn(sourceId, row.Key);
             if (source == null) { plan.Blockers.Add("The setting was not found in the source GPO any more; refresh."); return plan; }
             write.Machine = string.Equals(source.Scope, "Computer", StringComparison.OrdinalIgnoreCase);

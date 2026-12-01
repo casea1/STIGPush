@@ -27,6 +27,7 @@ namespace StigGpoManager.Core
         private static readonly Dictionary<string, (string kind, string what)> Map = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase)
         {
             ["LoadPackage"] = ("Import", "Loaded package"),
+            ["AddStig"] = ("Import", "Added new STIG"),
             ["ImportGpo"] = ("Import", "Imported GPO"),
             ["SetGpoComment"] = ("Import", "Wrote GPO comment"),
             ["SetPermission"] = ("Pilot", "Set GPO permission"),
@@ -52,6 +53,7 @@ namespace StigGpoManager.Core
             ["SiteUnenforce"] = ("Site GPO", "Removed enforcement"),
             ["SiteSetValue"] = ("Site GPO", "Wrote value into site GPO"),
             ["LeaveOverlap"] = ("Decision", "Left overlap as is"),
+            ["PilotProblem"] = ("Pilot", "Logged a pilot problem"),
             ["CloseRun"] = ("Other", "Closed update"),
             ["SaveExceptionsRegister"] = ("Other", "Saved exceptions"),
             ["ConfirmSystemStateBackup"] = ("Backup", "Confirmed DC backup"),

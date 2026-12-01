@@ -26,7 +26,7 @@ Usage: StigGpoManager.exe cli <command> [options] [--config path]
   pilot --run <id> [--confirm-dc-backup] [--whatif | --yes]
   import-scan --run <id> --stage Pilot|Baseline <file> [<file>...]
   gate --run <id>                      Evaluate the scan-results promotion gate
-  promote --run <id> [--confirm-dc-backup] [--whatif | --confirm PROMOTE]
+  promote --run <id> [--confirm-dc-backup] [--whatif | --confirm PUSH]
   refresh --run <id> [--whatif | --yes]  Invoke-GPUpdate on computers under the prod targets
   rollback --run <id> [--gpo <name>] [--confirm-dc-backup] [--whatif | --yes]
   cleanup [--delete <name> ...] [--whatif | --confirm DELETE]
@@ -204,7 +204,7 @@ Exit codes: 0 success, 1 error, 2 blocked / confirmation required.";
                         case "promote":
                         {
                             var run = LoadRun();
-                            return Act(e.PlanPromote(run), () => e.ExecutePromote(run, Opt("--confirm"), null, Flag("--confirm-dc-backup")), "PROMOTE");
+                            return Act(e.PlanPromote(run), () => e.ExecutePromote(run, Opt("--confirm"), null, Flag("--confirm-dc-backup")), "PUSH");
                         }
                         case "refresh":
                         {

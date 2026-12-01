@@ -162,6 +162,8 @@ namespace StigGpoManager.Core
         public bool Hidden { get; set; }
         public GateRecord Gate { get; set; }
         public string Notes { get; set; }
+        /// <summary>Problems logged during the pilot (shown on the pilot page and in the change log).</summary>
+        public List<PilotProblem> Problems { get; set; } = new List<PilotProblem>();
 
         public static string NewRunId(DateTime now) =>
             now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 4);
@@ -199,6 +201,17 @@ namespace StigGpoManager.Core
                 default: return Phase.ToString();
             }
         }
+    }
+
+    public sealed class PilotProblem
+    {
+        public DateTime Utc { get; set; }
+        public string User { get; set; }
+        public string Text { get; set; }
+        public string Setting { get; set; }
+        public string DisaGpo { get; set; }
+        /// <summary>The site value was written into a site GPO because of this problem.</summary>
+        public string KeptIn { get; set; }
     }
 
     /// <summary>Loads and atomically saves run state files.</summary>

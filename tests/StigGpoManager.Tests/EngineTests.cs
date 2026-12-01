@@ -111,7 +111,7 @@ namespace StigGpoManager.Tests
             // Promote requires the typed word
             Assert.Throws<InvalidOperationException>(() => _engine.ExecutePromote(run, "promote"));
             var promotePlan = _engine.PlanPromote(run);
-            Assert.Equal("PROMOTE", promotePlan.ConfirmationWord);
+            Assert.Equal("PUSH", promotePlan.ConfirmationWord);
             Assert.Contains(promotePlan.Changes, c => c.Kind == "Disable" && c.Description.Contains(Old));
             _engine.ExecutePromote(run, "PROMOTE");
 

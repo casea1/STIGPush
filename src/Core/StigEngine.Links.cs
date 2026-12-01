@@ -285,7 +285,7 @@ namespace StigGpoManager.Core
 
         public OperationPlan PlanPromote(RunState run, IEnumerable<RunItem> items = null)
         {
-            var plan = new OperationPlan { Title = $"PROMOTE to production - run {run.RunId}", ConfirmationWord = "PROMOTE" };
+            var plan = new OperationPlan { Title = $"Push to production - run {run.RunId}", ConfirmationWord = "PUSH" };
             var list = (items ?? PromotableItems(run)).ToList();
             if (list.Count == 0) plan.Blockers.Add("No piloted GPOs are ready to promote.");
             foreach (var r in EvaluatePromotionChecks(run))
@@ -342,8 +342,9 @@ namespace StigGpoManager.Core
 
         public void ExecutePromote(RunState run, string typedConfirmation, IEnumerable<RunItem> items = null, bool dcBackupConfirmed = false)
         {
-            if (!string.Equals(typedConfirmation, "PROMOTE", StringComparison.Ordinal))
-                throw new InvalidOperationException("Promote requires typing PROMOTE.");
+            // PUSH (PROMOTE still accepted from older scripts).
+            if (!string.Equals(typedConfirmation, "PUSH", StringComparison.Ordinal) && !string.Equals(typedConfirmation, "PROMOTE", StringComparison.Ordinal))
+                throw new InvalidOperationException("Push requires typing PUSH.");
             var list = (items ?? PromotableItems(run)).ToList();
             var plan = PlanPromote(run, list);
             if (plan.Blockers.Count > 0) throw new InvalidOperationException("Promote is blocked:" + Environment.NewLine + string.Join(Environment.NewLine, plan.Blockers));

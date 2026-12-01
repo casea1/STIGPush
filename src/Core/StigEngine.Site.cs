@@ -94,6 +94,15 @@ namespace StigGpoManager.Core
         public void LeaveOverlap(OverlapRow row, string note) =>
             Audit.Write(null, "LeaveOverlap", row.SiteGpoName, "Success", null, $"setting={row.Setting}; disa={row.DisaGpoName}; note={note}");
 
+        public PilotProblem LogProblem(RunState run, string text, string setting, string disaGpo, string keptIn = null)
+        {
+            var p = new PilotProblem { Utc = DateTime.UtcNow, User = User, Text = text, Setting = setting, DisaGpo = disaGpo, KeptIn = keptIn };
+            run.Problems.Add(p);
+            Save(run);
+            Audit.Write(run.RunId, "PilotProblem", disaGpo ?? "", "Success", null, $"setting={setting}; note={text}" + (keptIn != null ? "; kept in=" + keptIn : ""));
+            return p;
+        }
+
         // ---------------------------------------------------------------- custom templates
 
         public List<StoreTemplate> ListTemplates() =>
