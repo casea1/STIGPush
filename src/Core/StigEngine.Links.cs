@@ -354,7 +354,7 @@ namespace StigGpoManager.Core
             var unresolved = new List<string>();
             foreach (var item in list)
             {
-                Info($"Promote: '{item.NewGpoName}'");
+                Info($"Push: '{item.NewGpoName}'");
                 try
                 {
                     if (item.PilotMode == PilotMode.Group) SetGroupFiltering(run, PhasePromote, item, pilot: false);
@@ -398,7 +398,7 @@ namespace StigGpoManager.Core
             Save(run);
             Audit.Write(run.RunId, "Promote", string.Join("; ", list.Select(i => i.NewGpoName)), unresolved.Count == 0 ? "Success" : "Failure", unresolved.Count == 0 ? null : string.Join(" | ", unresolved));
             if (unresolved.Count > 0) throw new InvalidOperationException("Promoted, but link order could not be verified:" + Environment.NewLine + string.Join(Environment.NewLine, unresolved));
-            Ok("Promote complete.");
+            Ok("Push complete.");
         }
 
         // ---------------------------------------------------------------- policy refresh

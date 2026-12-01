@@ -436,7 +436,7 @@
                                     <Button Content="Add scan files..." Click="BrowseScan_Click"/>
                                     <TextBlock x:Name="GateText" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxWidth="420"/>
                                 </StackPanel>
-                                <DataGrid x:Name="PilotGrid" IsReadOnly="True" RowHeight="32" Margin="0,0,0,8">
+                                <DataGrid x:Name="PilotGrid" IsReadOnly="True" RowHeight="NaN" MinRowHeight="32" Margin="0,0,0,8">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Pilot location" Binding="{Binding Location}" Width="1.6*"/>
                                         <DataGridTextColumn Header="Machines" Binding="{Binding Machines}" Width="80"/>
@@ -556,7 +556,7 @@
                                     <TextBlock x:Name="SiteDetailInfo" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </DockPanel>
-                            <DataGrid x:Name="SiteSettingsGrid" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="SiteFix_Click" RowHeight="30" Margin="0">
+                            <DataGrid x:Name="SiteSettingsGrid" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="SiteFix_Click" RowHeight="NaN" MinRowHeight="30" Margin="0">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Setting" Binding="{Binding Setting}" Width="2*" ElementStyle="{StaticResource WrapCell}"/>
                                     <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="1.1*" ElementStyle="{StaticResource MutedCell}"/>
@@ -622,7 +622,7 @@
                                 <Button DockPanel.Dock="Right" Content="Fix..." Click="StigFix_Click" Margin="0"/>
                                 <TextBlock Style="{StaticResource CardTitle}" Text="Overlaps with site GPOs"/>
                             </DockPanel>
-                            <DataGrid x:Name="StigOverlapGrid" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="StigFix_Click" RowHeight="30">
+                            <DataGrid x:Name="StigOverlapGrid" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="StigFix_Click" RowHeight="NaN" MinRowHeight="30">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Setting" Binding="{Binding Setting}" Width="2*" ElementStyle="{StaticResource WrapCell}"/>
                                     <DataGridTextColumn Header="Site GPO" Binding="{Binding SiteGpo}" Width="1.5*" ElementStyle="{StaticResource MutedCell}"/>
@@ -713,7 +713,7 @@
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource CardTitle}" Text="Domain checks"/>
                             </DockPanel>
-                            <DataGrid x:Name="PreflightGrid" IsReadOnly="True" MaxHeight="340">
+                            <DataGrid x:Name="PreflightGrid" IsReadOnly="True" MaxHeight="340" RowHeight="NaN" MinRowHeight="30">
                                 <DataGrid.Columns>
                                     <DataGridTemplateColumn Header="Status" Width="90" CellTemplate="{StaticResource PillCell}"/>
                                     <DataGridTextColumn Header="Check" Binding="{Binding Name}" Width="1.2*"/>

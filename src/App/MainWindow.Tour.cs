@@ -151,6 +151,16 @@ namespace StigGpoManager
             }
         }
 
+        private static IEnumerable<T> VisualChildren<T>(DependencyObject root) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var c = VisualTreeHelper.GetChild(root, i);
+                if (c is T t) yield return t;
+                foreach (var x in VisualChildren<T>(c)) yield return x;
+            }
+        }
+
         private async Task WaitIdle(Func<bool> condition = null)
         {
             var deadline = DateTime.UtcNow.AddSeconds(90);
@@ -183,7 +193,21 @@ namespace StigGpoManager
             var root = (FrameworkElement)window.Content;
             bool main = window is MainWindow;
             int w = main ? 1440 : (int)Math.Ceiling(root.ActualWidth), h = main ? 920 : (int)Math.Ceiling(root.ActualHeight);
-            if (main) { root.Measure(new Size(w, h)); root.Arrange(new Rect(0, 0, w, h)); }
+            if (main)
+            {
+                root.Measure(new Size(w, h)); root.Arrange(new Rect(0, 0, w, h));
+                // Star-sized DataGrid columns keep the widths of the (smaller) real window; recompute them at this size.
+                foreach (var g in VisualChildren<System.Windows.Controls.DataGrid>(root))
+                    foreach (var c in g.Columns.Where(c => c.Width.IsStar).ToList())
+                    {
+                        var star = c.Width;
+                        c.Width = new System.Windows.Controls.DataGridLength(1, System.Windows.Controls.DataGridLengthUnitType.Pixel);
+                        c.Width = star;
+                    }
+                root.UpdateLayout();
+                root.Measure(new Size(w, h)); root.Arrange(new Rect(0, 0, w, h));
+                root.UpdateLayout();
+            }
             var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
             var bg = new DrawingVisual();
             using (var dc = bg.RenderOpen()) dc.DrawRectangle(window.Background ?? Brushes.White, null, new Rect(0, 0, w, h));
