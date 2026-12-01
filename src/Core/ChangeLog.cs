@@ -40,6 +40,7 @@ namespace StigGpoManager.Core
             ["RemoveGpo"] = ("Clean up", "Deleted old GPO"),
             ["BackupAllGpos"] = ("Backup", "Backed up all GPOs"),
             ["BackupCentralStore"] = ("Backup", "Backed up Central Store"),
+            ["BackupGpo"] = ("Backup", "Backed up GPO"),
             ["CentralStoreNew"] = ("Templates", "Added template"),
             ["CentralStoreUpdated"] = ("Templates", "Updated template"),
             ["CentralStoreDowngrade"] = ("Templates", "Replaced newer template"),

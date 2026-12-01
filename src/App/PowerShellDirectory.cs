@@ -258,6 +258,69 @@ catch { if ($_.Exception.Message -match 'not found|no such object|cannot find an
         public void SetLinkEnforced(string gpoId, string targetDn, bool enforced) =>
             Invoke("Set-GPLink", Gp("Guid", ToGuid(gpoId), "Target", targetDn, "Enforced", enforced ? "Yes" : "No"));
 
+        // ------------------------------------------------------------------ SYSVOL settings (site GPO writes)
+
+        private string GpoFolder(string gpoId) =>
+            $@"\\{Server}\SYSVOL\{_domain}\Policies\{ToGuid(gpoId).ToString("B").ToUpperInvariant()}";
+
+        private string SecTemplatePath(string gpoId) => System.IO.Path.Combine(GpoFolder(gpoId), @"Machine\Microsoft\Windows NT\SecEdit\GptTmpl.inf");
+
+        public string ReadSecurityTemplate(string gpoId)
+        {
+            var p = SecTemplatePath(gpoId);
+            CommandLog?.Invoke("read " + p);
+            return System.IO.File.Exists(p) ? System.IO.File.ReadAllText(p) : null;
+        }
+
+        public void WriteSecurityTemplate(string gpoId, string text)
+        {
+            var p = SecTemplatePath(gpoId);
+            CommandLog?.Invoke("write " + p);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
+            var tmp = p + ".stiggpo.tmp";
+            System.IO.File.WriteAllText(tmp, text, new System.Text.UnicodeEncoding(false, true));
+            if (System.IO.File.Exists(p)) System.IO.File.Replace(tmp, p, null); else System.IO.File.Move(tmp, p);
+
+            // The client applies a GPO only when its version changed and the security extension is listed.
+            var dn = $"CN={ToGuid(gpoId).ToString("B").ToUpperInvariant()},CN=Policies,CN=System,{AppConfig.DomainToDn(_domain)}";
+            var cur = Script("param($Server,$Dn) $o = [ADSI](\"LDAP://$Server/$Dn\"); [pscustomobject]@{ V = [int]$o.versionNumber.Value; E = [string]$o.gPCMachineExtensionNames.Value }",
+                             P("Server", Server, "Dn", dn)).First();
+            var gptIni = System.IO.Path.Combine(GpoFolder(gpoId), "GPT.INI");
+            var iniText = System.IO.File.Exists(gptIni) ? System.IO.File.ReadAllText(gptIni) : "[General]\r\n";
+            var version = Math.Max(GpoVersion.BumpMachine(GpoVersion.ReadGptIniVersion(iniText)), GpoVersion.BumpMachine(Convert.ToInt32(Prop(cur, "V"))));
+            var ext = GpoVersion.AddExtension(Str(cur, "E"), GpoVersion.SecurityCse);
+            Script("param($Server,$Dn,$V,$E) $o = [ADSI](\"LDAP://$Server/$Dn\"); $o.Put('versionNumber', [int]$V); $o.Put('gPCMachineExtensionNames', $E); $o.SetInfo()",
+                   P("Server", Server, "Dn", dn, "V", version, "E", ext));
+            System.IO.File.WriteAllText(gptIni, GpoVersion.SetGptIniVersion(iniText, version), System.Text.Encoding.ASCII);
+            CommandLog?.Invoke($"versionNumber={version}, gPCMachineExtensionNames={ext} on {dn}");
+        }
+
+        public List<PolEntry> ReadRegistryPol(string gpoId, bool machine)
+        {
+            var p = System.IO.Path.Combine(GpoFolder(gpoId), machine ? "Machine" : "User", "Registry.pol");
+            CommandLog?.Invoke("read " + p);
+            return System.IO.File.Exists(p) ? RegistryPol.Parse(System.IO.File.ReadAllBytes(p)) : new List<PolEntry>();
+        }
+
+        private static string Hive(bool machine, string key) => (machine ? "HKLM\\" : "HKCU\\") + key;
+
+        public void SetRegistryValue(string gpoId, bool machine, PolEntry e)
+        {
+            if (e.IsDeleteMarker)
+            {
+                if (!e.ValueName.StartsWith("**del.", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Cannot write " + e.ValueName + " entries; use GPMC.");
+                Invoke("Set-GPRegistryValue", Gp("Guid", ToGuid(gpoId), "Key", Hive(machine, e.Key), "ValueName", e.ValueName.Substring(6), "Disable", new SwitchParameter(true)));
+                return;
+            }
+            var value = e.TypedValue;
+            if (value is uint u) value = unchecked((int)u);
+            else if (value is ulong ul) value = unchecked((long)ul);
+            Invoke("Set-GPRegistryValue", Gp("Guid", ToGuid(gpoId), "Key", Hive(machine, e.Key), "ValueName", e.ValueName ?? "", "Type", e.TypeName, "Value", value));
+        }
+
+        public void RemoveRegistryValue(string gpoId, bool machine, string key, string valueName) =>
+            Invoke("Remove-GPRegistryValue", Gp("Guid", ToGuid(gpoId), "Key", Hive(machine, key), "ValueName", valueName ?? ""));
+
         public List<LinkInfo> GetInheritance(string targetDn)
         {
             var inh = Invoke("Get-GPInheritance", Gp("Target", targetDn)).First();

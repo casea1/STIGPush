@@ -30,6 +30,10 @@ namespace StigGpoManager.Core
         public Dictionary<string, Dictionary<string, string>> Permissions { get; } = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<string>> Computers { get; } = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         public List<string> Calls { get; } = new List<string>();
+        public Dictionary<string, string> SecTemplates { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, List<PolEntry>> Pols { get; } = new Dictionary<string, List<PolEntry>>(StringComparer.OrdinalIgnoreCase);
+        private static string PolKey(string id, bool machine) => LinkOrdering.NormalizeGuid(id) + (machine ? "|M" : "|U");
+        private void Touch(string id) { var g = Gpos[LinkOrdering.NormalizeGuid(id)]; g.ModificationTime = g.ModificationTime.AddSeconds(1); }
         public List<string> BackupFolders { get; } = new List<string>();
         public int ChangeCount => Calls.Count(c => !c.StartsWith("Get"));
 
@@ -148,6 +152,35 @@ namespace StigGpoManager.Core
             var all = enforced.Concat(normal).ToList();
             for (int i = 0; i < all.Count; i++) all[i].Order = i + 1;
             return all;
+        }
+
+        public string ReadSecurityTemplate(string gpoId) => SecTemplates.TryGetValue(LinkOrdering.NormalizeGuid(gpoId), out var t) ? t : null;
+
+        public void WriteSecurityTemplate(string gpoId, string text)
+        {
+            Calls.Add($"WriteSecurityTemplate {Gpos[LinkOrdering.NormalizeGuid(gpoId)].DisplayName}");
+            SecTemplates[LinkOrdering.NormalizeGuid(gpoId)] = text; Touch(gpoId);
+        }
+
+        public List<PolEntry> ReadRegistryPol(string gpoId, bool machine) =>
+            Pols.TryGetValue(PolKey(gpoId, machine), out var l) ? l.ToList() : new List<PolEntry>();
+
+        public void SetRegistryValue(string gpoId, bool machine, PolEntry entry)
+        {
+            Calls.Add($"SetRegistryValue {entry.Key}\\{entry.ValueName}");
+            if (!Pols.TryGetValue(PolKey(gpoId, machine), out var l)) Pols[PolKey(gpoId, machine)] = l = new List<PolEntry>();
+            var plain = entry.IsDeleteMarker && entry.ValueName.StartsWith("**del.") ? entry.ValueName.Substring(6) : entry.ValueName;
+            l.RemoveAll(e => string.Equals(e.Key, entry.Key, StringComparison.OrdinalIgnoreCase)
+                             && (string.Equals(e.ValueName, plain, StringComparison.OrdinalIgnoreCase) || string.Equals(e.ValueName, "**del." + plain, StringComparison.OrdinalIgnoreCase)));
+            l.Add(entry); Touch(gpoId);
+        }
+
+        public void RemoveRegistryValue(string gpoId, bool machine, string key, string valueName)
+        {
+            Calls.Add($"RemoveRegistryValue {key}\\{valueName}");
+            if (Pols.TryGetValue(PolKey(gpoId, machine), out var l))
+                l.RemoveAll(e => string.Equals(e.Key, key, StringComparison.OrdinalIgnoreCase) && string.Equals(e.ValueName, valueName, StringComparison.OrdinalIgnoreCase));
+            Touch(gpoId);
         }
 
         public GpoInfo ImportNewGpo(string backupRoot, string backupId, string targetName, string migrationTable = null)

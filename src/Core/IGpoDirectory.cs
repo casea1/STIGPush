@@ -81,6 +81,15 @@ namespace StigGpoManager.Core
         /// </summary>
         List<LinkInfo> GetInheritance(string targetDn);
 
+        /// <summary>The GPO's GptTmpl.inf (security settings) from SYSVOL; null if it has none.</summary>
+        string ReadSecurityTemplate(string gpoId);
+        /// <summary>Writes GptTmpl.inf and bumps the computer version (AD and GPT.INI), registering the security extension.</summary>
+        void WriteSecurityTemplate(string gpoId, string text);
+        List<PolEntry> ReadRegistryPol(string gpoId, bool machine);
+        /// <summary>Set-GPRegistryValue; a "**del.X" entry is written with -Disable.</summary>
+        void SetRegistryValue(string gpoId, bool machine, PolEntry entry);
+        void RemoveRegistryValue(string gpoId, bool machine, string key, string valueName);
+
         /// <summary>Creates a NEW GPO named <paramref name="targetName"/> from a backup. Must fail if the name exists.</summary>
         /// <param name="migrationTable">Optional .migtable path passed to Import-GPO -MigrationTable.</param>
         GpoInfo ImportNewGpo(string backupRoot, string backupId, string targetName, string migrationTable = null);
