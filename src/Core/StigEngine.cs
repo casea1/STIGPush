@@ -551,7 +551,7 @@ namespace StigGpoManager.Core
                         var shared = SharedSettings(item.NewGpoId, l.GpoId);
                         if (shared != null && shared.Count == 0) continue;
                         var what = shared == null ? "" : $" Both set: {string.Join("; ", shared.Take(3))}{(shared.Count > 3 ? $" (+{shared.Count - 3} more)" : "")}.";
-                        warnings.Add($"Exception GPO '{l.GpoName}' is linked on parent {parent} but not on pilot OU {pilot}. " +
+                        warnings.Add($"Site GPO '{l.GpoName}' is linked on parent {parent} but not on pilot OU {pilot}. " +
                                      $"During pilot, '{item.NewGpoName}' (linked directly on the pilot OU) takes precedence over it on pilot machines for the settings both define.{what} " +
                                      "Link the exception GPO to the pilot OU too, or use group-based pilot for this mapping.");
                     }

@@ -196,7 +196,7 @@ namespace StigGpoManager.Core
                         DisplayName = disa.DisplayName, DisaNewValue = disa.Value, ExceptionValue = kv.Value.Value,
                         Message = changedKeys.Contains(kv.Key)
                             ? $"DISA's new value now matches exception GPO '{ex.Key}'; the exception may be unnecessary."
-                            : $"Exception GPO '{ex.Key}' sets the same value as DISA; the exception may be unnecessary."
+                            : $"Site GPO '{ex.Key}' sets the same value as DISA; it may not be needed for this setting."
                     });
                 }
             }

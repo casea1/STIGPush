@@ -32,7 +32,7 @@ namespace StigGpoManager
             _plan = plan;
             Owner = owner;
             Title = "Confirm: " + plan.Title;
-            Width = 900; Height = 680; MinWidth = 500; MinHeight = 300;
+            Width = 900; Height = Math.Min(720, SystemParameters.WorkArea.Height - 40); MinWidth = 500; MinHeight = 300;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ShowInTaskbar = false;
             FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
@@ -41,10 +41,14 @@ namespace StigGpoManager
             var header = new StackPanel();
             header.Children.Add(new TextBlock { Text = plan.Title, FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
             header.Children.Add(new TextBlock { Text = "Nothing has changed yet. Review exactly what will happen below, then confirm.", Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 8) });
+            // Blockers and warnings scroll in their own area, so the change list and the buttons always stay on screen.
+            var notes = new StackPanel();
             foreach (var b in plan.Blockers)
-                header.Children.Add(Banner("BLOCKED: " + b, Brushes.DarkRed, Color.FromRgb(0xFF, 0xD6, 0xD6)));
+                notes.Children.Add(Banner("BLOCKED: " + b, Brushes.DarkRed, Color.FromRgb(0xFF, 0xD6, 0xD6)));
             foreach (var w in plan.Warnings)
-                header.Children.Add(Banner("WARNING: " + w, Brushes.SaddleBrown, Color.FromRgb(0xFF, 0xF3, 0xCD)));
+                notes.Children.Add(Banner("WARNING: " + w, Brushes.SaddleBrown, Color.FromRgb(0xFF, 0xF3, 0xCD)));
+            if (notes.Children.Count > 0)
+                header.Children.Add(new ScrollViewer { Content = notes, MaxHeight = 190, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             header.Children.Add(new TextBlock { Text = $"{plan.Changes.Count} change(s) will be made:", Margin = new Thickness(0, 6, 0, 2) });
             DockPanel.SetDock(header, Dock.Top);
             root.Children.Add(header);

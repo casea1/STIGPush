@@ -81,7 +81,16 @@ namespace StigGpoManager.Core
                         : $"'{item.NewGpoName}' already linked; ensure order {pos}";
             var fixes = LinkOrdering.Verify(current, Config);
             plan.Add("Link", target, what + "\nBefore:\n" + LinkOrdering.Describe(current) + "\nAfter:\n" + LinkOrdering.Describe(desired));
-            foreach (var f in fixes) plan.Warnings.Add($"{target}: existing order violates the rules and will be corrected: {f}");
+            if (fixes.Count > 0)
+            {
+                // One line per OU (not one per site GPO / DISA GPO pair), and only once per plan.
+                var firstDisa = current.Where(l => Config.IsDisaGpo(l.GpoName)).Select(l => l.Order).DefaultIfEmpty(int.MaxValue).Min();
+                var below = current.Where(l => Config.IsSiteGpo(l.GpoName) && l.Order > firstDisa).OrderBy(l => l.Order).Select(l => l.GpoName).ToList();
+                var w = below.Count == 0
+                    ? $"{AppConfig.FriendlyOu(target)}: the link order will be corrected: {string.Join("; ", fixes)}"
+                    : $"{AppConfig.FriendlyOu(target)}: {below.Count} site GPO(s) are below DISA GPOs and will be moved above them, so their values win for settings both set: {string.Join(", ", below)}.";
+                if (!plan.Warnings.Contains(w)) plan.Warnings.Add(w);
+            }
             if (IsSingleDcTarget(target) && !plan.RequiredAcknowledgements.Contains(DcBackupAcknowledgement))
             {
                 plan.Warnings.Add($"{target} contains the ONLY domain controller. A bad setting here can lock you out of the domain.");

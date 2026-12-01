@@ -116,7 +116,7 @@ namespace StigGpoManager.Core
             foreach (var ex in seq.Where(l => Classify(l, config) == LinkClass.Exception))
             {
                 foreach (var d in seq.Where(l => Classify(l, config) == LinkClass.Disa && l.Order < ex.Order))
-                    problems.Add($"Exception GPO '{ex.GpoName}' (order {ex.Order}) is below DISA GPO '{d.GpoName}' (order {d.Order}).");
+                    problems.Add($"Site GPO '{ex.GpoName}' (order {ex.Order}) is below DISA GPO '{d.GpoName}' (order {d.Order}).");
             }
             foreach (var d in seq.Where(l => l.Enforced && Classify(l, config) == LinkClass.Disa))
                 problems.Add($"DISA GPO '{d.GpoName}' link is Enforced; enforced links override exception GPOs on child OUs.");
