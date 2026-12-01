@@ -224,12 +224,18 @@ namespace StigGpoManager.Core
             Save(run);
             Ok($"Central Store backed up to {zip}");
             int done = 0;
-            foreach (var i in copies)
+            var manifest = TemplateManifest.Load(Config.TemplateManifestPath);
+            try
             {
-                Do(run, "CentralStore" + (i.Status == CentralStoreStatus.SkippedStoreNewer ? "Downgrade" : i.Status.ToString()), i.TargetPath,
-                   () => CentralStore.CopyItem(i), $"source={i.Source.FullPath}; sha256={i.Source.Sha256}");
-                done++;
+                foreach (var i in copies)
+                {
+                    Do(run, "CentralStore" + (i.Status == CentralStoreStatus.SkippedStoreNewer ? "Downgrade" : i.Status.ToString()), i.TargetPath,
+                       () => CentralStore.CopyItem(i), $"source={i.Source.FullPath}; sha256={i.Source.Sha256}");
+                    manifest.Record(i.Source.RelativeTarget, "DISA " + (run.Package?.Name ?? "package"), "DISA", i.Source.Sha256);
+                    done++;
+                }
             }
+            finally { try { manifest.Save(); } catch (Exception ex) { Warn("Could not save templates.json: " + ex.Message); } }
             run.SetPhase(RunPhase.CentralStoreUpdated, User, $"{done} file(s) copied");
             Save(run);
             Ok($"Central Store updated: {done} file(s).");

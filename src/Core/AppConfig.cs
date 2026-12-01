@@ -125,6 +125,8 @@ namespace StigGpoManager.Core
         public string RunsFolder => Path.Combine(WorkingFolder, "runs");
         public string AuditLogPath => Path.Combine(WorkingFolder, "audit.log");
         public string ExceptionsRegisterPath => Path.Combine(WorkingFolder, "exceptions.json");
+        public string TemplateManifestPath => Path.Combine(WorkingFolder, "templates.json");
+        public string ReportCacheFolder => Path.Combine(WorkingFolder, "cache", "reports");
 
         /// <summary>
         /// A site GPO is every GPO that is not a DISA GPO: the site's own policies (BitLocker, banners, logon rights...)

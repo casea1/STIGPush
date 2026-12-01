@@ -16,6 +16,8 @@ namespace StigGpoManager.Core
         public DateTime? StoreLastWriteUtc { get; set; }
         /// <summary>User ticked "overwrite anyway" for a file where the store is newer.</summary>
         public bool OverrideDowngrade { get; set; }
+        public string PackageRevision { get; set; }
+        public string StoreRevision { get; set; }
 
         public bool WillCopy =>
             Status == CentralStoreStatus.New || Status == CentralStoreStatus.Updated ||
@@ -52,7 +54,7 @@ namespace StigGpoManager.Core
             foreach (var t in templates)
             {
                 var target = TargetPathFor(storeRoot, t);
-                var item = new CentralStoreItem { Source = t, TargetPath = target };
+                var item = new CentralStoreItem { Source = t, TargetPath = target, PackageRevision = TemplateStore.ReadRevision(t.FullPath) };
                 if (!File.Exists(target))
                 {
                     item.Status = CentralStoreStatus.New;
@@ -61,7 +63,8 @@ namespace StigGpoManager.Core
                 {
                     var storeTime = File.GetLastWriteTimeUtc(target);
                     item.StoreLastWriteUtc = storeTime;
-                    item.Status = Classify(t.Sha256, t.LastWriteUtc, PackageScanner.ComputeSha256(target), storeTime);
+                    item.StoreRevision = TemplateStore.ReadRevision(target);
+                    item.Status = Classify(t.Sha256, t.LastWriteUtc, PackageScanner.ComputeSha256(target), storeTime, item.PackageRevision, item.StoreRevision);
                 }
                 items.Add(item);
             }
@@ -69,9 +72,14 @@ namespace StigGpoManager.Core
         }
 
         /// <summary>Pure classification used by Compare (and unit tests). Timestamps within 2 s are equal (FAT/zip precision).</summary>
-        public static CentralStoreStatus Classify(string packageHash, DateTime packageUtc, string storeHash, DateTime storeUtc)
+        public static CentralStoreStatus Classify(string packageHash, DateTime packageUtc, string storeHash, DateTime storeUtc,
+                                                  string packageRevision = null, string storeRevision = null)
         {
             if (string.Equals(packageHash, storeHash, StringComparison.OrdinalIgnoreCase)) return CentralStoreStatus.Unchanged;
+            // The template's own revision decides when both carry one; file times only when they do not.
+            var rev = TemplateStore.CompareRevisions(packageRevision, storeRevision);
+            if (rev < 0) return CentralStoreStatus.SkippedStoreNewer;
+            if (rev > 0) return CentralStoreStatus.Updated;
             if (storeUtc > packageUtc.AddSeconds(2)) return CentralStoreStatus.SkippedStoreNewer;
             return CentralStoreStatus.Updated;
         }
