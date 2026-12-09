@@ -63,6 +63,29 @@ namespace StigGpoManager
         }
     }
 
+    /// <summary>A message with buttons that say what they do (instead of Yes / No).</summary>
+    public sealed class NoticeWindow : Window
+    {
+        public bool Chosen { get; private set; }
+
+        public NoticeWindow(Window owner, string title, string text, string actionText, string closeText = "Close")
+        {
+            Owner = owner; Title = title; Width = 560; SizeToContent = SizeToContent.Height;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false; ResizeMode = ResizeMode.NoResize;
+            FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
+            var root = new StackPanel { Margin = new Thickness(18) };
+            root.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) });
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var action = new Button { Content = actionText, Style = (Style)Application.Current.TryFindResource("PrimaryButton") };
+            action.Click += (s, e) => { Chosen = true; Close(); };
+            var close = new Button { Content = closeText, IsCancel = true, IsDefault = true, Margin = new Thickness(0) };
+            close.Click += (s, e) => Close();
+            buttons.Children.Add(action); buttons.Children.Add(close);
+            root.Children.Add(buttons);
+            Content = root;
+        }
+    }
+
     public enum FixKind { LinkAbove, Enforce, Write, Leave, TagException, DefaultLast }
 
     public sealed class FixChoice

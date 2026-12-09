@@ -425,9 +425,11 @@ namespace StigGpoManager
             if (!RequireEngine()) return;
             RunOp("Backing up all GPOs", () => Engine.BackupEverything(m => Dispatcher.BeginInvoke(new Action(() => StatusText.Text = m))), dir =>
             {
-                if (MessageBox.Show(this, "Backed up every GPO, with links.csv (every OU's link order, enabled and enforced state), to:\n\n" + dir +
-                                          "\n\nRestore a GPO with GPMC > Restore from Backup, or Restore-GPO. Open the folder?",
-                                    "Backup complete", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes) Open(dir);
+                var w = new NoticeWindow(this, "Backup complete",
+                    "Backed up every GPO to:\n" + dir + "\n\nlinks.csv in the same folder records every OU's link order, and whether each link is enabled and enforced.\n\n" +
+                    "To restore a GPO: GPMC > Restore from Backup, or Restore-GPO.", "Open folder");
+                w.ShowDialog();
+                if (w.Chosen) Open(dir);
             });
         }
 
