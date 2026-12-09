@@ -58,7 +58,8 @@ namespace StigGpoManager
                 {
                     var target = over.Targets.FirstOrDefault();
                     var winners = await Task.Run(() => target == null ? new List<LinkInfo>() : Engine.WinningSiteGpos(target));
-                    var fix = new FixWindow(this, over, target, winners, new List<string> { DemoData.DomainDn }, null) { WindowStartupLocation = WindowStartupLocation.Manual, Left = Left + 300, Top = Top + 120 };
+                    var siteLinks = over.SiteGpoId == null ? new List<string>() : _session.Directory.GetGpoLinkLocations(over.SiteGpoId).Where(l => l.Enabled).Select(l => AppConfig.SomToDn(l.SomPath)).ToList();
+                    var fix = new FixWindow(this, over, target, winners, siteLinks, null) { WindowStartupLocation = WindowStartupLocation.Manual, Left = Left + 300, Top = Top + 120 };
                     fix.Show(); await Settle();
                     Save(fix, Path.Combine(folder, "04-fix-overridden.png"));
                     fix.Close();

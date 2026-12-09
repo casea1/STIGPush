@@ -92,7 +92,7 @@ namespace StigGpoManager
         {
             var (pill, _) = PillRow.MachinesGet(row.Outcome, row.MissingEntries.Count);
             Body.Children.Add(Facts(
-                ("DISA", row.DisaValue), ("Site", row.SiteValue), ("Site GPO", row.SiteGpoName), ("DISA GPO", row.DisaGpoName),
+                ("DISA", CompareVm.Plain(row.DisaValue)), ("Site", CompareVm.Plain(row.SiteValue)), ("Site GPO", row.SiteGpoName), ("DISA GPO", row.DisaGpoName),
                 ("Where", row.TargetsText), ("Machines get", pill + (string.IsNullOrEmpty(row.Why) ? "" : "  ·  " + row.Why)),
                 ("Missing", row.MissingEntries.Count > 0 ? string.Join(", ", row.MissingEntries) : null)));
 
@@ -117,14 +117,14 @@ namespace StigGpoManager
                             () => new FixChoice { Kind = FixKind.TagException, CcbRecord = _ccb.Text }, row.SiteGpoId != null);
                         Body.Children.Add(_ccb);
                     }
-                    var enforceOn = siteLinkedOn.FirstOrDefault(s => target != null && (AppConfig.DnEquals(s, target) || AppConfig.NormalizeDn(target).EndsWith("," + AppConfig.NormalizeDn(s), StringComparison.OrdinalIgnoreCase)));
+                    var enforceOn = NearestLink(siteLinkedOn, target);
                     Add($"{(siteIsException ? "3" : "4")}. Enforce the link of {row.SiteGpoName}" + (enforceOn != null ? " on " + AppConfig.FriendlyOu(enforceOn) : ""),
                         siteIsException ? "Approved exception: the next window lists every setting that would change and asks you to type ENFORCE."
                                         : $"Only exception GPOs ({exceptionTag}) may be Enforced.",
                         () => new FixChoice { Kind = FixKind.Enforce, Container = enforceOn }, siteIsException && row.SiteGpoId != null && enforceOn != null);
                     break;
                 case Outcome.DefaultWins:
-                    var on = siteLinkedOn.FirstOrDefault(s => target != null && (AppConfig.DnEquals(s, target) || AppConfig.NormalizeDn(target).EndsWith("," + AppConfig.NormalizeDn(s), StringComparison.OrdinalIgnoreCase)));
+                    var on = NearestLink(siteLinkedOn, target);
                     Add($"Remove Enforced from {row.SiteGpoName} and put it last" + (on != null ? " on " + AppConfig.FriendlyOu(on) : ""),
                         "Default GPOs must always lose to the DISA GPOs on their OU.",
                         () => new FixChoice { Kind = FixKind.DefaultLast, Container = on }, on != null);
@@ -159,6 +159,11 @@ namespace StigGpoManager
             var first = _options.FirstOrDefault(o => o.rb.IsEnabled);
             if (first.rb != null) first.rb.IsChecked = true;
         }
+
+        /// <summary>The GPO's link that applies to <paramref name="target"/>: on it, else on the nearest parent.</summary>
+        private static string NearestLink(IEnumerable<string> linkedOn, string target) =>
+            target == null ? null : linkedOn.Where(s => AppConfig.DnEquals(s, target) || AppConfig.NormalizeDn(target).EndsWith("," + AppConfig.NormalizeDn(s), StringComparison.OrdinalIgnoreCase))
+                                            .OrderByDescending(s => AppConfig.NormalizeDn(s).Split(',').Length).FirstOrDefault();
 
         private FixChoice WriteChoice(WriteValueMode mode, ComboBox combo, string sourceId)
         {
