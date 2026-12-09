@@ -174,6 +174,23 @@ namespace StigGpoManager.Tests
         }
 
         [Fact]
+        public void SaysWhyAStigIsNotInProduction()
+        {
+            var cfg = TestData.Config("/tmp/w", "/tmp/cs");
+            var m = cfg.Mappings[0]; // DoD WinSvr2025 MS STIG Comp {Version}: prod Server2025 + Admin servers, pilot OU
+            var dir = new InMemoryDirectory();
+            dir.Containers.Add("OU=Elsewhere,DC=lab,DC=test"); dir.Containers.Add(TestData.PilotOu);
+            var links = new Dictionary<string, List<LinkInfo>>(System.StringComparer.OrdinalIgnoreCase);
+            Assert.Contains("no GPO named like", SiteAnalyzer.WhyNotInProduction(m, dir.GetAllGpos(), links));
+            var g = dir.AddGpo("DoD WinSvr2025 MS STIG Comp v1r4");
+            Assert.Contains("not linked anywhere", SiteAnalyzer.WhyNotInProduction(m, dir.GetAllGpos(), links));
+            dir.Link(TestData.PilotOu, g);
+            Assert.StartsWith("pilot only", SiteAnalyzer.WhyNotInProduction(m, dir.GetAllGpos(), SiteAnalyzer.AllLinks(dir)));
+            dir.Link("OU=Elsewhere,DC=lab,DC=test", g);
+            Assert.Contains("Elsewhere, which is not one of its production OUs", SiteAnalyzer.WhyNotInProduction(m, dir.GetAllGpos(), SiteAnalyzer.AllLinks(dir)));
+        }
+
+        [Fact]
         public void DomainRootIsAContainer()
         {
             var dir = new InMemoryDirectory();

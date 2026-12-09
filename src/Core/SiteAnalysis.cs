@@ -81,6 +81,8 @@ namespace StigGpoManager.Core
         public List<DisaGpoSummary> DisaGpos { get; } = new List<DisaGpoSummary>();
         public List<OverlapRow> Rows { get; } = new List<OverlapRow>();
         public List<string> Warnings { get; } = new List<string>();
+        /// <summary>For a STIG in use with no GPO linked on its production OUs: why (key = mapping key).</summary>
+        public Dictionary<string, string> NotInProduction { get; } = new Dictionary<string, string>();
     }
 
     /// <summary>
@@ -297,6 +299,26 @@ namespace StigGpoManager.Core
             return (null, null, new List<string>());
         }
 
+        /// <summary>
+        /// Why a STIG in use has no GPO linked on its production OUs: no GPO matches its name, it is linked elsewhere
+        /// (named), its links there are off, or it is linked only on its pilot OUs.
+        /// </summary>
+        public static string WhyNotInProduction(GpoMapping m, List<GpoInfo> all, Dictionary<string, List<LinkInfo>> allLinks)
+        {
+            var family = all.Where(g => m.VersionOfName(g.DisplayName) != null).OrderByDescending(g => m.VersionOfName(g.DisplayName)).ToList();
+            if (family.Count == 0)
+                return $"no GPO named like \"{m.NameTemplate}\" (check the name in Settings)";
+            var newest = family[0];
+            var where = allLinks.Where(kv => kv.Value.Any(l => family.Any(g => LinkOrdering.SameGpo(g.Id, l.GpoId)))).ToList();
+            if (where.Count == 0) return $"{newest.DisplayName} is not linked anywhere";
+            var enabled = where.Where(kv => kv.Value.Any(l => l.Enabled && family.Any(g => LinkOrdering.SameGpo(g.Id, l.GpoId)))).Select(kv => kv.Key).ToList();
+            if (enabled.Count == 0) return "linked on " + string.Join(", ", where.Select(kv => AppConfig.FriendlyOu(kv.Key))) + " with the link off";
+            var pilot = enabled.Where(c => m.PilotTargets.Any(t => AppConfig.DnEquals(t, c))).ToList();
+            var other = enabled.Except(pilot, StringComparer.OrdinalIgnoreCase).ToList();
+            if (other.Count == 0) return "pilot only: " + string.Join(", ", pilot.Select(AppConfig.FriendlyOu));
+            return "linked on " + string.Join(", ", other.Select(AppConfig.FriendlyOu)) + ", which is not one of its production OUs (Settings)";
+        }
+
         /// <summary>Current production: every managed DISA GPO against every site GPO, where both apply.</summary>
         public static SiteAnalysis AnalyzeCurrent(AppConfig cfg, IGpoDirectory dir, SettingsCache cache, Action<string> progress = null)
         {
@@ -334,7 +356,7 @@ namespace StigGpoManager.Core
             foreach (var m in cfg.Mappings)
             {
                 var (gpo, version, on) = ProductionGpo(m, all, allLinks);
-                if (gpo == null) continue;
+                if (gpo == null) { result.NotInProduction[m.Key] = WhyNotInProduction(m, all, allLinks); continue; }
                 progress?.Invoke("Comparing " + gpo.DisplayName + " ...");
                 var summary = new DisaGpoSummary { MappingKey = m.Key, GpoId = gpo.Id, GpoName = gpo.DisplayName, Version = version, LinkedOn = on };
                 var disaSettings = cache.Get(gpo);

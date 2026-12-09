@@ -291,7 +291,7 @@ namespace StigGpoManager
                     {
                         Mapping = m, Summary = s, Name = ShortGpo(m.NameTemplate.Replace("{Version}", "").Trim()),
                         Version = s?.Version?.ToString() ?? "—",
-                        LinkedOn = s != null ? s.LinkedOnText : a == null ? "" : "not in production",
+                        LinkedOn = s != null ? s.LinkedOnText : a == null ? "" : a.NotInProduction.TryGetValue(m.Key, out var why) ? why : "not in production",
                         Overlaps = s?.Overlaps ?? 0,
                         Pill2Text = s == null ? null : s.Overridden.ToString(), Pill2 = s == null ? PillTone.None : s.Overridden > 0 ? PillTone.Red : PillTone.Grey,
                     };
