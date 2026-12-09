@@ -41,7 +41,8 @@ namespace StigGpoManager
             public EnforcedLinkRow R { get; }
             public EnforcedVm(EnforcedLinkRow r) { R = r; PillText = r.Approved ? "Approved" : "Not approved"; Pill = r.Approved ? PillTone.Green : PillTone.Red; }
             public string GpoName => R.GpoName;
-            public string Where => AppConfig.FriendlyOu(R.Container) + (R.Approved ? "" : " · " + R.Note);
+            public string Where => AppConfig.FriendlyOu(R.Container) + (R.Approved ? "" :
+                R.Kind == GpoKind.Default ? " · Default GPO: never Enforced" : R.Kind == GpoKind.Disa ? " · DISA GPO" : " · no EXCEPTION: tag");
         }
 
         public sealed class OrderVm

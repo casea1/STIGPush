@@ -313,10 +313,10 @@ namespace StigGpoManager.Core
                 default: // site GPO, root or OU
                     if (w.Kind == GpoKind.SiteOu && l.Kind == GpoKind.SiteRoot)
                     { c.Type = ConflictType.ExpectedOuWins; c.Note = $"{w.GpoName} (on {AppConfig.FriendlyOu(w.LinkedOn)}) beats {l.GpoName} (domain root), as intended."; }
-                    else if (l.Kind == GpoKind.Disa && c.SecurityCategory)
+                    else if (l.Kind == GpoKind.Disa && c.SecurityCategory && c.Weaker)
                     {
                         c.Type = ConflictType.Undocumented;
-                        c.Note = $"{w.GpoName} replaces DISA's {CategoryName(c.Category)} without the exception tag. Tag it EXCEPTION: with a CCB record, or move the setting.";
+                        c.Note = $"{w.GpoName} replaces DISA's {CategoryName(c.Category)} with a weaker value, without the exception tag. Tag it EXCEPTION: with a CCB record, or move the setting.";
                     }
                     else { c.Type = ConflictType.SiteOverride; c.Note = l.Kind == GpoKind.Disa ? $"{w.GpoName} overrides DISA here (planned site setting)." : $"{w.GpoName} beats {l.GpoName}."; }
                     break;
@@ -367,7 +367,6 @@ namespace StigGpoManager.Core
         {
             if (candidate == null || current == null) return false;
             if (SettingDiff.SameValue(candidate, current)) return false;
-            if (currentIsDisa) return true;
             if (current.MemberIds != null && candidate.MemberIds != null)
             {
                 // For "deny" rights a shorter list is weaker; for grant rights a longer list is.
@@ -376,6 +375,7 @@ namespace StigGpoManager.Core
                 var cand = new HashSet<string>(candidate.MemberIds, StringComparer.OrdinalIgnoreCase);
                 return deny ? !cur.IsSubsetOf(cand) : !cand.IsSubsetOf(cur);
             }
+            if (currentIsDisa) return true;
             var a = Numbers(current); var b = Numbers(candidate);
             foreach (var kv in b)
             {

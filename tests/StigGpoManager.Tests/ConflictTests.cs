@@ -179,6 +179,8 @@ namespace StigGpoManager.Tests
             var deny = new GpoSetting { Key = "Computer|Security|UserRightsAssignment|SeDenyNetworkLogonRight", MemberIds = new List<string> { "S-1-5-32-546" }, Value = "a" };
             var stig = new GpoSetting { Key = "Computer|Security|UserRightsAssignment|SeDenyNetworkLogonRight", MemberIds = new List<string> { "S-1-5-32-546", "S-1-5-113" }, Value = "b" };
             Assert.True(ConflictAnalyzer.IsWeaker(deny, stig, false));
+            Assert.True(ConflictAnalyzer.IsWeaker(deny, stig, currentIsDisa: true));
+            Assert.False(ConflictAnalyzer.IsWeaker(stig, deny, currentIsDisa: true)); // a deny list with every STIG entry and more is not weaker
         }
     }
 }

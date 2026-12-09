@@ -52,7 +52,8 @@ namespace StigGpoManager
                 await Shot(folder, "03-compare");
 
                 // Fix dialog for the first overridden setting.
-                var over = AllCompareRows().FirstOrDefault(r => r.Outcome == Outcome.OverriddenByDisa) ?? AllCompareRows().FirstOrDefault();
+                var over = AllCompareRows().FirstOrDefault(r => r.Outcome == Outcome.OverriddenByDisa) ?? AllCompareRows().FirstOrDefault(r => r.Outcome == Outcome.DefaultWins)
+                           ?? AllCompareRows().FirstOrDefault(r => r.Outcome == Outcome.Check) ?? AllCompareRows().FirstOrDefault();
                 if (over != null)
                 {
                     var target = over.Targets.FirstOrDefault();

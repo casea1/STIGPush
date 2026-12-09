@@ -600,7 +600,7 @@
                 </StackPanel>
                 <DataGrid Grid.Row="2" x:Name="ConflictGrid" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="ConflictFix_Click" RowHeight="NaN" MinRowHeight="32" Margin="0,0,0,10">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Type" Width="150" CellTemplate="{StaticResource PillCell}"/>
+                        <DataGridTemplateColumn Header="Type" Width="185" CellTemplate="{StaticResource PillCell}"/>
                         <DataGridTextColumn Header="Setting" Binding="{Binding Setting}" Width="1.5*" ElementStyle="{StaticResource WrapCell}"/>
                         <DataGridTextColumn Header="Wins" Binding="{Binding Winner}" Width="1.5*" ElementStyle="{StaticResource WrapCell}"/>
                         <DataGridTextColumn Header="Loses" Binding="{Binding Loser}" Width="1.5*" ElementStyle="{StaticResource WrapCell}"/>
@@ -623,7 +623,7 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="GPO" Binding="{Binding GpoName}" Width="1.4*" ElementStyle="{StaticResource WrapCell}"/>
                                     <DataGridTextColumn Header="On" Binding="{Binding Where}" Width="*" ElementStyle="{StaticResource WrapCell}"/>
-                                    <DataGridTemplateColumn Header="" Width="105" CellTemplate="{StaticResource PillCell}"/>
+                                    <DataGridTemplateColumn Header="" Width="118" CellTemplate="{StaticResource PillCell}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
