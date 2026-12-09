@@ -53,6 +53,7 @@ namespace StigGpoManager.Core
             ["SiteUnenforce"] = ("Site GPO", "Removed enforcement"),
             ["SiteSetValue"] = ("Site GPO", "Wrote value into site GPO"),
             ["LeaveOverlap"] = ("Decision", "Left overlap as is"),
+            ["TagException"] = ("Site GPO", "Marked as exception GPO"),
             ["PilotProblem"] = ("Pilot", "Logged a pilot problem"),
             ["CloseRun"] = ("Other", "Closed update"),
             ["SaveExceptionsRegister"] = ("Other", "Saved exceptions"),

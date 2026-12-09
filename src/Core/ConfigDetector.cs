@@ -260,6 +260,8 @@ namespace StigGpoManager.Core
             o["MigrationTable"] = string.IsNullOrWhiteSpace(c.MigrationTable) ? "auto" : c.MigrationTable;
             o["SoakDays"] = c.SoakDays;
             o["RequireScanGate"] = c.RequireScanGate;
+            o["ExceptionTag"] = string.IsNullOrWhiteSpace(c.ExceptionTag) ? "EXCEPTION:" : c.ExceptionTag;
+            if (c.ExceptionGpos.Count > 0) o["ExceptionGpos"] = c.ExceptionGpos;
             var maps = new List<object>();
             foreach (var m in c.Mappings)
             {

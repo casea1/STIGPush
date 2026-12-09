@@ -19,6 +19,10 @@ namespace StigGpoManager.Core
         Check,
         /// <summary>Only DISA sets it (used for new or changed DISA settings).</summary>
         DisaOnly,
+        /// <summary>DISA beats a Default GPO or a domain-root site GPO: intended, shown grey.</summary>
+        ExpectedDisa,
+        /// <summary>A Default GPO beats a DISA GPO: Default GPOs must always lose to DISA.</summary>
+        DefaultWins,
     }
 
     public sealed class OverlapRow
@@ -42,7 +46,7 @@ namespace StigGpoManager.Core
 
         public string TargetsText => string.Join(", ", Targets.Select(AppConfig.FriendlyOu));
         public string MachinesGet =>
-            Outcome == Outcome.SiteApplies || Outcome == Outcome.Check ? "Site value" :
+            Outcome == Outcome.SiteApplies || Outcome == Outcome.Check || Outcome == Outcome.DefaultWins ? "Site value" :
             Outcome == Outcome.SameValue ? "Same value" : "DISA value";
     }
 
@@ -134,6 +138,11 @@ namespace StigGpoManager.Core
             return sorted;
         }
 
+        public static string DomainDnOf(IGpoDirectory dir, AppConfig cfg)
+        {
+            try { return dir.GetDomain().DistinguishedName ?? cfg.DomainDn; } catch { return cfg.DomainDn; }
+        }
+
         /// <summary>Every enabled link in the domain, per container (domain root, OUs, Domain Controllers).</summary>
         public static Dictionary<string, List<LinkInfo>> AllLinks(IGpoDirectory dir)
         {
@@ -201,7 +210,7 @@ namespace StigGpoManager.Core
 
         /// <summary>Rows for one DISA GPO in one container, against every site GPO that applies there.</summary>
         public static List<OverlapRow> CompareAt(string container, List<LinkInfo> inheritance, string disaGpoId, string disaName, List<GpoSetting> disaSettings,
-                                                 Func<string, List<GpoSetting>> siteSettings, AppConfig cfg, string mappingKey = null)
+                                                 Func<string, List<GpoSetting>> siteSettings, AppConfig cfg, string mappingKey = null, GpoKinds kinds = null)
         {
             var rows = new List<OverlapRow>();
             var disaLink = inheritance.FirstOrDefault(l => LinkOrdering.SameGpo(l.GpoId, disaGpoId));
@@ -235,7 +244,15 @@ namespace StigGpoManager.Core
                             if (row.MissingEntries.Count > 0) row.Outcome = Outcome.Check;
                         }
                     }
+                    if (kinds != null)
+                    {
+                        var k = kinds.Of(site);
+                        if (row.Outcome == Outcome.OverriddenByDisa && (k == GpoKind.Default || k == GpoKind.SiteRoot)) row.Outcome = Outcome.ExpectedDisa;
+                        else if ((row.Outcome == Outcome.SiteApplies || row.Outcome == Outcome.Check) && k == GpoKind.Default) row.Outcome = Outcome.DefaultWins;
+                    }
                     row.Why = Why(site, disaLink, siteWins);
+                    if (row.Outcome == Outcome.ExpectedDisa) row.Why = "DISA beats " + (kinds.Of(site) == GpoKind.Default ? "the Default GPO" : "the domain-root site GPO") + ", as intended";
+                    if (row.Outcome == Outcome.DefaultWins) row.Why = "Default GPOs must lose to DISA: " + row.Why;
                     rows.Add(row);
                 }
             }
@@ -288,6 +305,7 @@ namespace StigGpoManager.Core
             var all = dir.GetAllGpos();
             var byId = all.GroupBy(g => LinkOrdering.NormalizeGuid(g.Id)).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var allLinks = AllLinks(dir);
+            var kinds = new GpoKinds(cfg, all, DomainDnOf(dir, cfg));
 
             // Site GPOs: every non-DISA GPO with an enabled link anywhere.
             var sites = new Dictionary<string, SiteGpoSummary>(StringComparer.OrdinalIgnoreCase);
@@ -323,12 +341,12 @@ namespace StigGpoManager.Core
                 var rows = new List<OverlapRow>();
                 foreach (var c in EvaluationContainers(on, allLinks, cfg))
                 {
-                    try { rows.AddRange(CompareAt(c, Inh(c), gpo.Id, gpo.DisplayName, disaSettings, SettingsOf, cfg, m.Key)); }
+                    try { rows.AddRange(CompareAt(c, Inh(c), gpo.Id, gpo.DisplayName, disaSettings, SettingsOf, cfg, m.Key, kinds)); }
                     catch (Exception ex) { result.Warnings.Add($"{AppConfig.FriendlyOu(c)}: {ex.Message}"); }
                 }
                 rows = Merge(rows);
                 summary.Overlaps = rows.Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-                summary.Overridden = rows.Where(r => r.Outcome == Outcome.OverriddenByDisa).Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                summary.Overridden = rows.Where(r => r.Outcome == Outcome.OverriddenByDisa || r.Outcome == Outcome.DefaultWins).Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
                 result.DisaGpos.Add(summary);
                 result.Rows.AddRange(rows);
             }
@@ -336,7 +354,7 @@ namespace StigGpoManager.Core
             {
                 var mine = result.Rows.Where(r => LinkOrdering.SameGpo(r.SiteGpoId, s.Id)).ToList();
                 s.Overlaps = mine.Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-                s.Overridden = mine.Where(r => r.Outcome == Outcome.OverriddenByDisa).Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                s.Overridden = mine.Where(r => r.Outcome == Outcome.OverriddenByDisa || r.Outcome == Outcome.DefaultWins).Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count();
                 result.SiteGpos.Add(s);
             }
             result.SiteGpos.Sort((a, b) => b.Overridden != a.Overridden ? b.Overridden.CompareTo(a.Overridden) : b.Overlaps != a.Overlaps ? b.Overlaps.CompareTo(a.Overlaps) : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
@@ -355,6 +373,7 @@ namespace StigGpoManager.Core
             var byId = all.GroupBy(g => LinkOrdering.NormalizeGuid(g.Id)).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             List<GpoSetting> SettingsOf(string id) => byId.TryGetValue(LinkOrdering.NormalizeGuid(id), out var g) ? cache.Get(g) : new List<GpoSetting>();
             var allLinks = AllLinks(dir);
+            var kinds = new GpoKinds(cfg, all, DomainDnOf(dir, cfg));
             var newSettings = cache.Get(newGpo);
             var replace = (replaceIds ?? Enumerable.Empty<string>()).ToList();
             var rows = new List<OverlapRow>();
@@ -365,7 +384,7 @@ namespace StigGpoManager.Core
                     List<LinkInfo> inh;
                     try { inh = dir.GetInheritance(c); } catch { continue; }
                     var sim = Simulate(inh, t, link, replace, cfg);
-                    rows.AddRange(CompareAt(c, sim, newGpo.Id, newGpo.DisplayName, newSettings, SettingsOf, cfg, mappingKey));
+                    rows.AddRange(CompareAt(c, sim, newGpo.Id, newGpo.DisplayName, newSettings, SettingsOf, cfg, mappingKey, kinds));
                 }
             rows = Merge(rows);
 

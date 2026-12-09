@@ -103,6 +103,12 @@ namespace StigGpoManager
                 await WaitIdle();
                 await Shot(folder, "08-site-gpos");
 
+                // Conflicts.
+                ShowView(ConflictsView);
+                await WaitIdle(() => _conflicts != null);
+                CfAll.IsChecked = true;
+                await Shot(folder, "18-conflicts");
+
                 // DISA GPO detail.
                 OpenStig(Cfg.Mappings.First());
                 await WaitIdle();

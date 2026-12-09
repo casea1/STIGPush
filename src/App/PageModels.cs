@@ -53,6 +53,8 @@ namespace StigGpoManager
                 case Outcome.Check: return ($"Site value · {missing} missing", PillTone.Amber);
                 case Outcome.SiteApplies: return ("Site value", PillTone.Green);
                 case Outcome.SameValue: return ("Same value", PillTone.Grey);
+                case Outcome.ExpectedDisa: return ("DISA value (expected)", PillTone.Grey);
+                case Outcome.DefaultWins: return ("Default GPO value", PillTone.Red);
                 default: return ("DISA value", PillTone.Blue);
             }
         }

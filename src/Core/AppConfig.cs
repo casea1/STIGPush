@@ -106,6 +106,13 @@ namespace StigGpoManager.Core
         /// <summary>Phase 2: Promote is blocked unless pilot scan results are imported and every open finding is in the exceptions register.</summary>
         public bool RequireScanGate { get; set; } = true;
         public List<GpoMapping> Mappings { get; set; } = new List<GpoMapping>();
+        /// <summary>A site GPO is an approved exception only when its comment (description) starts with this. Default "EXCEPTION:".</summary>
+        public string ExceptionTag { get; set; } = "EXCEPTION:";
+        /// <summary>Optional: names of the GPOs that are meant to be exceptions; one whose comment lacks the tag is reported.</summary>
+        public List<string> ExceptionGpos { get; set; } = new List<string>();
+
+        public bool HasExceptionTag(string description) =>
+            !string.IsNullOrEmpty(description) && description.TrimStart().StartsWith(string.IsNullOrWhiteSpace(ExceptionTag) ? "EXCEPTION:" : ExceptionTag.Trim(), StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Path the config was loaded from (not serialized).</summary>
         public string SourcePath { get; set; }
@@ -181,7 +188,7 @@ namespace StigGpoManager.Core
             var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "Domain", "TargetDC", "ExceptionPrefix", "DisaGpoPrefix", "WorkingFolder", "Language", "PilotGroup",
-                "CentralStorePath", "WriteGpoComment", "MigrationTable", "SoakDays", "RequireScanGate", "Mappings"
+                "CentralStorePath", "WriteGpoComment", "MigrationTable", "SoakDays", "RequireScanGate", "Mappings", "ExceptionTag", "ExceptionGpos"
             };
             foreach (var k in o.Keys.Where(k => !known.Contains(k) && !k.StartsWith("_")))
                 issues.Add(Warn($"Unknown setting '{k}' is ignored (check spelling)."));
@@ -200,6 +207,8 @@ namespace StigGpoManager.Core
                 MigrationTable = Json.GetString(o, "MigrationTable") ?? "auto",
                 SoakDays = (int)Json.GetLong(o, "SoakDays", 14),
                 RequireScanGate = Json.GetBool(o, "RequireScanGate", true),
+                ExceptionTag = Json.GetString(o, "ExceptionTag", "EXCEPTION:"),
+                ExceptionGpos = Json.GetStringArray(o, "ExceptionGpos"),
             };
 
             int index = 0;

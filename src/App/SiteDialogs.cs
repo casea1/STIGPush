@@ -63,7 +63,7 @@ namespace StigGpoManager
         }
     }
 
-    public enum FixKind { LinkAbove, Enforce, Write, Leave }
+    public enum FixKind { LinkAbove, Enforce, Write, Leave, TagException, DefaultLast }
 
     public sealed class FixChoice
     {
@@ -74,6 +74,7 @@ namespace StigGpoManager
         public string SourceGpoId { get; set; }
         public string Container { get; set; }
         public string Note { get; set; }
+        public string CcbRecord { get; set; }
     }
 
     /// <summary>How to settle one overlap between a DISA GPO and a site GPO.</summary>
@@ -83,7 +84,10 @@ namespace StigGpoManager
         private readonly TextBox _note = new TextBox { Margin = new Thickness(26, 2, 0, 0) };
         public FixChoice Choice { get; private set; }
 
-        public FixWindow(Window owner, OverlapRow row, string target, List<LinkInfo> winners, List<string> siteLinkedOn, string previousDisaGpoId)
+        private readonly TextBox _ccb = new TextBox { Margin = new Thickness(26, 2, 0, 0), ToolTip = "CCB record (number or reference)" };
+
+        public FixWindow(Window owner, OverlapRow row, string target, List<LinkInfo> winners, List<string> siteLinkedOn, string previousDisaGpoId,
+                         bool siteIsException = false, string exceptionTag = "EXCEPTION:")
             : base(owner, "Fix: " + row.Setting, "Continue...")
         {
             var (pill, _) = PillRow.MachinesGet(row.Outcome, row.MissingEntries.Count);
@@ -99,16 +103,34 @@ namespace StigGpoManager
             switch (row.Outcome)
             {
                 case Outcome.OverriddenByDisa:
-                    Add($"Link {row.SiteGpoName} on {AppConfig.FriendlyOu(target)}, above the DISA GPOs",
+                    // In this order: link order, a site GPO on that OU, an exception GPO with a CCB record. Enforced only for an exception.
+                    Add($"1. Link order: link {row.SiteGpoName} on {AppConfig.FriendlyOu(target)}, above the DISA GPOs",
                         "Every setting in the site GPO then wins there, not only this one.",
                         () => new FixChoice { Kind = FixKind.LinkAbove, Container = target }, row.SiteGpoId != null && target != null);
-                    var enforceOn = siteLinkedOn.FirstOrDefault(s => target != null && (AppConfig.DnEquals(s, target) || AppConfig.NormalizeDn(target).EndsWith("," + AppConfig.NormalizeDn(s), StringComparison.OrdinalIgnoreCase)));
-                    Add($"Enforce the link of {row.SiteGpoName}" + (enforceOn != null ? " on " + AppConfig.FriendlyOu(enforceOn) : ""),
-                        "An enforced link beats every DISA GPO below it, and block inheritance.",
-                        () => new FixChoice { Kind = FixKind.Enforce, Container = enforceOn }, row.SiteGpoId != null && enforceOn != null);
-                    AddWithCombo($"Write the site value into a site GPO that wins on {AppConfig.FriendlyOu(target)}",
-                        winners.Count == 0 ? "No site GPO is linked above the DISA GPOs there. Link one first." : "The tool copies the setting into the GPO you pick (it is backed up first).",
+                    AddWithCombo($"2. Put the setting in a site GPO linked on {AppConfig.FriendlyOu(target)} above the DISA GPOs",
+                        winners.Count == 0 ? "No site GPO is linked above the DISA GPOs there. Link one first (option 1 or GPMC)." : "The tool copies the setting into the GPO you pick (it is backed up first).",
                         combo, () => WriteChoice(WriteValueMode.KeepSiteValue, combo, null), winners.Count > 0);
+                    if (!siteIsException)
+                    {
+                        Add($"3. Make {row.SiteGpoName} an exception GPO, with its CCB record",
+                            $"Its comment gets \"{exceptionTag} <CCB record>\". Its settings that differ from DISA become approved deviations (ISSM exception / POA&M for the SCAP checks). It may then be Enforced.",
+                            () => new FixChoice { Kind = FixKind.TagException, CcbRecord = _ccb.Text }, row.SiteGpoId != null);
+                        Body.Children.Add(_ccb);
+                    }
+                    var enforceOn = siteLinkedOn.FirstOrDefault(s => target != null && (AppConfig.DnEquals(s, target) || AppConfig.NormalizeDn(target).EndsWith("," + AppConfig.NormalizeDn(s), StringComparison.OrdinalIgnoreCase)));
+                    Add($"{(siteIsException ? "3" : "4")}. Enforce the link of {row.SiteGpoName}" + (enforceOn != null ? " on " + AppConfig.FriendlyOu(enforceOn) : ""),
+                        siteIsException ? "Approved exception: the next window lists every setting that would change and asks you to type ENFORCE."
+                                        : $"Only exception GPOs ({exceptionTag}) may be Enforced.",
+                        () => new FixChoice { Kind = FixKind.Enforce, Container = enforceOn }, siteIsException && row.SiteGpoId != null && enforceOn != null);
+                    break;
+                case Outcome.DefaultWins:
+                    var on = siteLinkedOn.FirstOrDefault(s => target != null && (AppConfig.DnEquals(s, target) || AppConfig.NormalizeDn(target).EndsWith("," + AppConfig.NormalizeDn(s), StringComparison.OrdinalIgnoreCase)));
+                    Add($"Remove Enforced from {row.SiteGpoName} and put it last" + (on != null ? " on " + AppConfig.FriendlyOu(on) : ""),
+                        "Default GPOs must always lose to the DISA GPOs on their OU.",
+                        () => new FixChoice { Kind = FixKind.DefaultLast, Container = on }, on != null);
+                    break;
+                case Outcome.ExpectedDisa:
+                    Body.Children.Add(Muted("Expected: DISA beats this GPO here, as intended. Nothing to fix."));
                     break;
                 case Outcome.Check:
                     Add($"Add DISA's missing entries to {row.SiteGpoName}",
@@ -165,6 +187,7 @@ namespace StigGpoManager
             if (o.rb == null) return false;
             Choice = o.make();
             if (Choice == null) { MessageBox.Show(this, "Pick the GPO to write into.", Title); return false; }
+            if (Choice.Kind == FixKind.TagException && string.IsNullOrWhiteSpace(Choice.CcbRecord)) { MessageBox.Show(this, "Enter the CCB record (number or reference).", Title); return false; }
             return true;
         }
     }

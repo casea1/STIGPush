@@ -151,6 +151,8 @@ namespace StigGpoManager.Tests
                 Assert.False(engine.PlanLinkSiteAbove(site, "SITE - ALL - Bitlocker", TestData.ProdOu).CanExecute);
                 Assert.False(engine.PlanLinkSiteAbove(disa, "DoD WinSvr2025 MS STIG Comp v1r3", TestData.ProdOu).CanExecute);
 
+                Assert.False(engine.PlanEnforceSite(site, "SITE - ALL - Bitlocker", TestData.ProdOu).CanExecute); // not an exception yet
+                ad.Gpos[site].Description = "EXCEPTION: CCB-7";
                 Assert.True(engine.PlanEnforceSite(site, "SITE - ALL - Bitlocker", TestData.ProdOu).CanExecute);
                 engine.ExecuteEnforceSite(site, "SITE - ALL - Bitlocker", TestData.ProdOu);
                 Assert.True(ad.GetLinks(TestData.ProdOu).Single(l => l.GpoName == "SITE - ALL - Bitlocker").Enforced);

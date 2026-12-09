@@ -151,9 +151,9 @@ namespace StigGpoManager
         {
             _currentView = view;
             foreach (UIElement child in Views.Children) child.Visibility = child == view ? Visibility.Visible : Visibility.Collapsed;
-            var active = view == SiteView ? NavSite : view == StoreView ? NavStore : view == LogView ? NavLog : view == SettingsView ? NavSettings
+            var active = view == ConflictsView ? NavConflicts : view == SiteView ? NavSite : view == StoreView ? NavStore : view == LogView ? NavLog : view == SettingsView ? NavSettings
                        : view == HomeView || view == StigView || view == RunView || view == ImportView ? NavHome : null;
-            foreach (var b in new[] { NavHome, NavSite, NavStore, NavLog, NavSettings })
+            foreach (var b in new[] { NavHome, NavSite, NavConflicts, NavStore, NavLog, NavSettings })
             {
                 b.Background = b == active ? new SolidColorBrush(Color.FromRgb(0x1E, 0x29, 0x3B)) : Brushes.Transparent;
                 b.Foreground = b == active ? Brushes.White : new SolidColorBrush(Color.FromRgb(0xCB, 0xD5, 0xE1));
@@ -164,6 +164,7 @@ namespace StigGpoManager
             if (view == SettingsView) RefreshSettings();
             if (view == StoreView) LoadStore();
             if (view == SiteView) RefreshSiteList();
+            if (view == ConflictsView && _conflicts == null && Engine != null && !IsBusy) LoadConflicts();
         }
 
         private void UpdateHeader()
@@ -173,6 +174,7 @@ namespace StigGpoManager
 
         private void NavHome_Click(object sender, RoutedEventArgs e) => ShowView(HomeView);
         private void NavSite_Click(object sender, RoutedEventArgs e) => ShowView(SiteView);
+        private void NavConflicts_Click(object sender, RoutedEventArgs e) => ShowView(ConflictsView);
         private void NavStore_Click(object sender, RoutedEventArgs e) => ShowView(StoreView);
         private void NavLog_Click(object sender, RoutedEventArgs e) => ShowView(LogView);
         private void NavSettings_Click(object sender, RoutedEventArgs e) => ShowView(SettingsView);
@@ -373,6 +375,7 @@ namespace StigGpoManager
                 facts.Add(new FactRow { Name = "Domain", Detail = c.Domain + "  (DC " + (_session.Directory?.Server ?? c.TargetDC) + ")" });
                 facts.Add(new FactRow { Name = "DISA GPOs", Detail = $"Names starting with \"{c.DisaGpoPrefix}\", and every version of a STIG in use" });
                 facts.Add(new FactRow { Name = "Site GPOs", Detail = "Every other GPO linked in the domain. Their link order is never changed; a new DISA version takes its previous version's place." });
+                facts.Add(new FactRow { Name = "Exception GPOs", Detail = $"Site GPOs whose comment starts with \"{c.ExceptionTag}\" (the only GPOs that may be Enforced)" + (c.ExceptionGpos.Count > 0 ? ": " + string.Join(", ", c.ExceptionGpos) : "") });
                 facts.Add(new FactRow { Name = "Pilot", Detail = $"{c.SoakDays} days" + (string.IsNullOrEmpty(c.PilotGroup) ? "" : $" · pilot group {c.PilotGroup} where a STIG has no pilot OU") });
                 facts.Add(new FactRow { Name = "Scan results before push", Detail = c.RequireScanGate ? "Required" : "Optional" });
                 facts.Add(new FactRow { Name = "Working folder", Detail = c.WorkingFolder });

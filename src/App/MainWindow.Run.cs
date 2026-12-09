@@ -146,7 +146,7 @@ namespace StigGpoManager
         private void ShowCompare()
         {
             var rows = AllCompareRows().ToList();
-            int over = rows.Count(r => r.Outcome == Outcome.OverriddenByDisa), check = rows.Count(r => r.Outcome == Outcome.Check);
+            int over = rows.Count(r => r.Outcome == Outcome.OverriddenByDisa || r.Outcome == Outcome.DefaultWins), check = rows.Count(r => r.Outcome == Outcome.Check);
             int fresh = rows.Count(r => r.Outcome == Outcome.DisaOnly), site = rows.Count(r => r.Outcome == Outcome.SiteApplies || r.Outcome == Outcome.SameValue);
             ChipOverridden.Content = "Overridden by DISA · " + over;
             ChipCheck.Content = "Check · " + check;
@@ -161,7 +161,7 @@ namespace StigGpoManager
         {
             if (CompareGrid == null || _compare == null) return;
             bool Show(OverlapRow r) =>
-                r.Outcome == Outcome.OverriddenByDisa ? ChipOverridden.IsChecked == true :
+                r.Outcome == Outcome.OverriddenByDisa || r.Outcome == Outcome.DefaultWins ? ChipOverridden.IsChecked == true :
                 r.Outcome == Outcome.Check ? ChipCheck.IsChecked == true :
                 r.Outcome == Outcome.DisaOnly ? ChipNew.IsChecked == true : ChipSite.IsChecked == true;
             int Rank(Outcome o) => o == Outcome.OverriddenByDisa ? 0 : o == Outcome.Check ? 1 : o == Outcome.DisaOnly ? 3 : 2;
@@ -217,13 +217,14 @@ namespace StigGpoManager
             RunOp("Reading links", () =>
             {
                 var winners = target == null ? new List<LinkInfo>() : Engine.WinningSiteGpos(target);
+                var siteDescription = row.SiteGpoId == null ? null : _session.Directory.GetAllGpos().FirstOrDefault(g => LinkOrdering.SameGpo(g.Id, row.SiteGpoId))?.Description;
                 var siteLinks = new List<string>();
                 if (row.SiteGpoId != null)
                     foreach (var loc in _session.Directory.GetGpoLinkLocations(row.SiteGpoId).Where(l => l.Enabled)) siteLinks.Add(AppConfig.SomToDn(loc.SomPath));
-                return Tuple.Create(winners, siteLinks);
+                return Tuple.Create(winners, siteLinks, Cfg.HasExceptionTag(siteDescription));
             }, t =>
             {
-                var w = new FixWindow(this, row, target, t.Item1, t.Item2, previousDisaGpoId);
+                var w = new FixWindow(this, row, target, t.Item1, t.Item2, previousDisaGpoId, t.Item3, Cfg.ExceptionTag);
                 if (w.ShowDialog() != true) return;
                 var choice = w.Choice;
                 Action done = () =>
@@ -247,6 +248,14 @@ namespace StigGpoManager
                         ValueWrite write = null;
                         Push("Write value into " + choice.TargetGpoName, () => Engine.PlanWriteValue(row, choice.Mode, choice.TargetGpoId, choice.TargetGpoName, choice.SourceGpoId, out write),
                              r => Engine.ExecuteWriteValue(write), done);
+                        break;
+                    case FixKind.TagException:
+                        Push("Mark as exception GPO", () => Engine.PlanTagException(row.SiteGpoId, row.SiteGpoName, choice.CcbRecord),
+                             r => Engine.ExecuteTagException(row.SiteGpoId, row.SiteGpoName, choice.CcbRecord), done);
+                        break;
+                    case FixKind.DefaultLast:
+                        Push("Put Default GPO last", () => Engine.PlanDefaultLast(row.SiteGpoId, row.SiteGpoName, choice.Container),
+                             r => Engine.ExecuteDefaultLast(row.SiteGpoId, row.SiteGpoName, choice.Container), done);
                         break;
                     case FixKind.Leave:
                         Engine.LeaveOverlap(row, choice.Note);

@@ -13,6 +13,9 @@ namespace StigGpoManager.Core
 
         public SiteAnalysis AnalyzeSite(Action<string> progress = null) => SiteAnalyzer.AnalyzeCurrent(Config, Directory, SettingsCache, progress);
 
+        /// <summary>Every setting two GPOs set differently, typed; Enforced links; link order; exception tags.</summary>
+        public ConflictReport AnalyzeConflicts(Action<string> progress = null) => ConflictAnalyzer.Analyze(Config, Directory, SettingsCache, progress);
+
         /// <summary>Compare rows for an imported (not yet linked) item, as it will be once linked on its production OUs.</summary>
         public List<OverlapRow> AnalyzeItem(RunItem item)
         {
@@ -73,15 +76,99 @@ namespace StigGpoManager.Core
             Ok($"{siteGpoName} is above the DISA GPOs on {AppConfig.FriendlyOu(targetDn)}.");
         }
 
+        /// <summary>
+        /// Enforcing a link is allowed only for an exception GPO (comment starting with the exception tag), never for the
+        /// Default Domain / Default Domain Controllers Policy. The plan lists every setting whose winner would change,
+        /// flagging a DISA GPO or an OU site GPO that would lose, and a value weaker than the one it replaces (an approved
+        /// deviation when the GPO is a tagged exception).
+        /// </summary>
         public OperationPlan PlanEnforceSite(string siteGpoId, string siteGpoName, string targetDn)
         {
-            var plan = new OperationPlan { Title = $"Enforce {siteGpoName} on {AppConfig.FriendlyOu(targetDn)}" };
+            var plan = new OperationPlan { Title = $"Enforce {siteGpoName} on {AppConfig.FriendlyOu(targetDn)}", ConfirmationWord = "ENFORCE" };
             var l = Directory.GetLinks(targetDn).FirstOrDefault(x => LinkOrdering.SameGpo(x.GpoId, siteGpoId));
             if (l == null) { plan.Blockers.Add($"{siteGpoName} is not linked on {targetDn}."); return plan; }
             if (l.Enforced) { plan.Warnings.Add("Already enforced."); return plan; }
-            plan.Add("Enforce", targetDn, $"Enforce the link of {siteGpoName}");
-            plan.Warnings.Add("An enforced link beats every non-enforced GPO below it, including all DISA GPOs and block inheritance. Every setting it has wins, not only this one.");
+            var gpo = Directory.GetAllGpos().FirstOrDefault(g => LinkOrdering.SameGpo(g.Id, siteGpoId));
+            if (GpoKinds.IsDefault(siteGpoId, siteGpoName))
+                plan.Blockers.Add($"{siteGpoName} must always lose to the DISA GPOs on its OU; the tool never enforces it. Put it last in the link order instead.");
+            else if (Config.IsDisaGpo(siteGpoName))
+                plan.Blockers.Add("DISA GPOs are never enforced by the tool.");
+            else if (!Config.HasExceptionTag(gpo?.Description))
+                plan.Blockers.Add($"Only exception GPOs may be Enforced, and the comment of {siteGpoName} does not start with {Config.ExceptionTag}. " +
+                                  "Fix the conflict with the link order or a site GPO on that OU, or mark it as an exception with its CCB record first.");
+
+            List<EnforceFlip> flips;
+            try { flips = ConflictAnalyzer.EnforceImpact(Config, Directory, SettingsCache, siteGpoId, targetDn); }
+            catch (Exception ex) { plan.Blockers.Add("Cannot work out what Enforced would change: " + ex.Message); return plan; }
+
+            foreach (var f in flips)
+            {
+                var flags = new List<string>();
+                if (f.LoserIsDisa) flags.Add("DISA GPO loses");
+                if (f.LoserIsOuSite) flags.Add("planned OU override loses");
+                if (f.Weaker) flags.Add(f.ApprovedDeviation ? "approved deviation" : "WEAKER than today");
+                plan.Add(f.ApprovedDeviation ? "Deviation" : flags.Count > 0 ? "FLAG" : "Wins", AppConfig.FriendlyOu(f.Container),
+                         $"{f.Setting}: {f.Loser.GpoName} ({GpoKinds.Label(f.Loser.Kind)}) = {f.Loser.Value}  ->  {siteGpoName} = {f.NewValue}" +
+                         (flags.Count > 0 ? "   [" + string.Join("; ", flags) + "]" : ""));
+            }
+            if (flips.Count == 0) plan.Warnings.Add("Enforcing changes no setting today; it only matters if a GPO below starts setting the same thing.");
+            var flagged = flips.Where(f => !f.ApprovedDeviation && (f.LoserIsDisa || f.LoserIsOuSite || f.Weaker)).ToList();
+            if (flagged.Count > 0)
+                plan.Warnings.Add($"{flagged.Count} setting(s) flagged: a DISA GPO or a planned OU override would lose, or the new value is weaker. Read each FLAG line.");
+            var deviations = flips.Count(f => f.ApprovedDeviation);
+            if (deviations > 0)
+                plan.Warnings.Add($"{deviations} setting(s) are approved deviations from DISA ({Config.ExceptionTag} {siteGpoName}). The matching SCAP checks need an ISSM exception or POA&M.");
+            if (plan.Blockers.Count == 0)
+                plan.Changes.Insert(0, new PlannedChange { Kind = "Enforce", Target = AppConfig.FriendlyOu(targetDn), Description = $"Set the link of {siteGpoName} to Enforced ({flips.Count} setting(s) change winner)" });
             return plan;
+        }
+
+        /// <summary>A Default GPO beating DISA: take Enforced off its link and put it last on that container.</summary>
+        public OperationPlan PlanDefaultLast(string gpoId, string gpoName, string container)
+        {
+            var plan = new OperationPlan { Title = $"Put {gpoName} last on {AppConfig.FriendlyOu(container)}" };
+            var links = Directory.GetLinks(container).OrderBy(l => l.Order).ToList();
+            var me = links.FirstOrDefault(l => LinkOrdering.SameGpo(l.GpoId, gpoId));
+            if (me == null) { plan.Blockers.Add($"{gpoName} is not linked on {container}."); return plan; }
+            if (me.Enforced) plan.Add("Unenforce", AppConfig.FriendlyOu(container), $"Remove Enforced from {gpoName}");
+            if (me.Order != links.Count) plan.Add("Move", AppConfig.FriendlyOu(container), $"Move {gpoName} from order {me.Order} to {links.Count} (last, below the DISA GPOs)");
+            if (plan.Changes.Count == 0) plan.Warnings.Add($"{gpoName} is already last and not enforced here; it may win through another link.");
+            return plan;
+        }
+
+        public void ExecuteDefaultLast(string gpoId, string gpoName, string container)
+        {
+            var links = Directory.GetLinks(container).OrderBy(l => l.Order).ToList();
+            var me = links.First(l => LinkOrdering.SameGpo(l.GpoId, gpoId));
+            var before = string.Join(" | ", links.Select(l => l.Order + ":" + l.GpoName + (l.Enforced ? "(enforced)" : "")));
+            if (me.Enforced) Do(null, "SiteUnenforce", container, () => Directory.SetLinkEnforced(gpoId, container, false), "gpo=" + gpoName);
+            if (me.Order != links.Count) Do(null, "SetLinkOrder", container, () => Directory.SetLinkOrder(gpoId, container, links.Count), $"gpo={gpoName}; before={before}");
+            Ok($"{gpoName} is last on {AppConfig.FriendlyOu(container)} and not enforced.");
+        }
+
+        /// <summary>Marks a site GPO as an approved exception: its comment gets the exception tag and the CCB record.</summary>
+        public OperationPlan PlanTagException(string gpoId, string gpoName, string ccbRecord)
+        {
+            var plan = new OperationPlan { Title = $"Mark {gpoName} as an exception GPO" };
+            if (Config.IsDisaGpo(gpoName)) { plan.Blockers.Add("DISA GPOs are never edited."); return plan; }
+            if (GpoKinds.IsDefault(gpoId, gpoName)) { plan.Blockers.Add("The Default GPOs cannot be exception GPOs: they must lose to the DISA GPOs."); return plan; }
+            if (string.IsNullOrWhiteSpace(ccbRecord)) { plan.Blockers.Add("A CCB record (number or reference) is required."); return plan; }
+            var old = Directory.GetAllGpos().FirstOrDefault(g => LinkOrdering.SameGpo(g.Id, gpoId))?.Description;
+            if (Config.HasExceptionTag(old)) { plan.Warnings.Add("Already tagged as an exception."); return plan; }
+            plan.Add("Comment", gpoName, $"\"{old ?? ""}\"  ->  \"{TaggedDescription(old, ccbRecord)}\"");
+            plan.Warnings.Add("Its settings that differ from DISA become approved deviations: the matching SCAP checks need an ISSM exception or POA&M.");
+            return plan;
+        }
+
+        public string TaggedDescription(string old, string ccbRecord) =>
+            $"{Config.ExceptionTag.Trim()} {ccbRecord.Trim()}" + (string.IsNullOrWhiteSpace(old) ? "" : " | " + old.Trim());
+
+        public void ExecuteTagException(string gpoId, string gpoName, string ccbRecord)
+        {
+            var old = Directory.GetAllGpos().FirstOrDefault(g => LinkOrdering.SameGpo(g.Id, gpoId))?.Description;
+            var text = TaggedDescription(old, ccbRecord);
+            Do(null, "TagException", gpoName, () => Directory.SetGpoDescription(gpoId, text), $"gpo={gpoName}; ccb={ccbRecord}; was={old}");
+            Ok($"{gpoName} is now an exception GPO ({ccbRecord}).");
         }
 
         public void ExecuteEnforceSite(string siteGpoId, string siteGpoName, string targetDn, bool enforced = true)

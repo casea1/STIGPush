@@ -26,6 +26,7 @@ run time and no third-party DLLs. It uses only what ships with Windows Server 20
 - [Install](#install)
 - [Using it each quarter](#using-it-each-quarter)
 - [Site GPOs and precedence](#site-gpos-and-precedence)
+- [Conflicts, exceptions and Enforced links](#conflicts-exceptions-and-enforced-links)
 - [Central Store templates](#central-store-templates)
 - [Rolling back](#rolling-back)
 - [Settings reference](#settings-reference)
@@ -109,6 +110,7 @@ before it (your roll back) are always kept, and anything still linked; each one 
 | ![](docs/screenshots/08-site-gpos.png) Site GPOs | ![](docs/screenshots/09-stig-detail.png) A DISA GPO over time |
 | ![](docs/screenshots/10-change-log.png) Change log | ![](docs/screenshots/11-settings.png) Settings and domain checks |
 | ![](docs/screenshots/12-central-store.png) Central Store | ![](docs/screenshots/13-add-templates.png) Add in-house templates |
+| ![](docs/screenshots/18-conflicts.png) Conflicts, Enforced links, link order | ![](docs/screenshots/04-fix-overridden.png) Fix without Enforced |
 | ![](docs/screenshots/14-setup-1.png) Setup: domain | ![](docs/screenshots/16-setup-3.png) Setup: DISA STIGs in use |
 
 Screenshots are taken automatically on a Windows build machine in demo mode (`/screenshots`).
@@ -127,6 +129,39 @@ version that is not linked yet, the tool works out the order it will have once l
 version it replaces). OUs below a STIG's OU that have site GPOs of
 their own are checked too. **Site GPOs** (top bar) lists each one with its settings, who else sets
 them, and what machines get. Reports are cached by GPO and modification time, so reading again is quick.
+
+## Conflicts, exceptions and Enforced links
+
+**Conflicts** (top bar) reads every OU and lists every setting two GPOs set differently, with the GPO that
+wins and the one that loses. Each conflict is typed:
+
+| Type | When | Shown as |
+|---|---|---|
+| Expected: DISA wins | A DISA GPO beats the Default Domain Policy, the Default Domain Controllers Policy, or a site GPO linked at the domain root | grey |
+| Expected: OU GPO wins | A site GPO linked on an OU beats a site GPO at the domain root (a planned, targeted override) | grey, both GPOs named |
+| Approved deviation | An exception GPO beats a DISA GPO. The matching SCAP checks need an ISSM exception or POA&M | blue |
+| Undocumented deviation | A site GPO without the exception tag replaces a DISA user rights list, audit setting or security option, or wins through an Enforced link it is not approved for | amber |
+| Problem | An exception GPO or an OU site GPO loses to a DISA GPO, or a Default GPO beats a DISA GPO | red |
+
+Each problem lists the setting, the winning and losing GPO and value, the OU, and the fixes in this
+order: change the link order; put the setting in a site GPO linked on that OU above the DISA GPO; make it
+an exception GPO with its CCB record. **Fix...** does any of these. DISA GPOs are never edited.
+
+**An exception GPO is a site GPO whose comment starts with `EXCEPTION:`** (`ExceptionTag` in
+config.json). **Fix > Make it an exception GPO** writes the tag and the CCB record into the comment.
+Optionally list the GPOs that must carry the tag in `ExceptionGpos`; any of them without it is reported.
+
+**Only exception GPOs may be Enforced.** The tool refuses to enforce the Default Domain Policy or the
+Default Domain Controllers Policy (they must always lose to the DISA GPOs on their OU), DISA GPOs, and
+any GPO without the tag. Before it enforces an exception, it lists every setting whose winner would
+change and flags each one where a DISA GPO or a planned OU override would lose, or the new value is
+weaker (any departure from DISA's value, a shorter password, a longer password age, a user rights list
+missing STIG entries). For a tagged exception a weaker value is shown as an approved deviation. You type
+`ENFORCE` to confirm.
+
+The page also lists **every Enforced link** (approved only when the GPO is a tagged exception) and
+**links out of order**. On each OU the expected order is exception GPOs, site GPOs, DISA GPOs, and the
+Default GPOs last.
 
 ## Central Store templates
 
@@ -167,6 +202,8 @@ You rarely need to edit it by hand; if you do, problems are listed under **Healt
 | `RequireScanGate` | Block Push until pilot scan results pass (open findings must be accepted exceptions). Default `true`. |
 | `WriteGpoComment` | Write package, version and import date into each new GPO's comment. Default `true`. |
 | `MigrationTable` | `auto` (default): when DISA's backups name groups from DISA's own domain (Domain Admins, Enterprise Admins...), the import maps them to this domain's groups with a migration table (shown in the Import confirmation, saved with the run). `none`: import unchanged. Or the path of a `.migtable` made in the GPMC Migration Table Editor. |
+| `ExceptionTag` | Comment prefix that makes a site GPO an exception GPO (the only kind that may be Enforced). Default `EXCEPTION:`. |
+| `ExceptionGpos` | Optional list of GPO names that must carry the exception tag; any without it is reported on Conflicts. |
 | `CentralStorePath` | Only if the Central Store isn't at `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions`. |
 
 Each **mapping** says how a DISA GPO is named and linked: `Match` (regex on the GPO name in DISA's

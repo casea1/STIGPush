@@ -67,6 +67,7 @@ namespace StigGpoManager
   ""PilotGroup"": ""GPO-Pilot"",
   ""SoakDays"": 7,
   ""RequireScanGate"": false,
+  ""ExceptionGpos"": [""SITE - ALL - Logon Banner"", ""SITE - ALL - Bitlocker"", ""SITE - ALL - Smartscreen""],
   ""Mappings"": [
     {M("Windows 11.*Computer", "DoD Windows 11 Computer STIG {Version}", new[] { Win11Pilot }, new[] { Win11 })},
     {M("Windows 11.*User", "DoD Windows 11 User STIG {Version}", new[] { UsersPilot }, new[] { Users })},
@@ -155,17 +156,24 @@ namespace StigGpoManager
             var smart = Gpo("SITE - ALL - Smartscreen", R.Report("s", R.Policy(EdgeCat, "Prevent bypassing Microsoft Defender SmartScreen prompts for sites", "Enabled")));
             var acct = Gpo("SITE - Domain - Account Policy", R.Report("a", R.Account("MinimumPasswordLength", 14), R.Account("LockoutBadCount", 3)));
             var quiet = new[] { "SITE - ALL - Bitlocker", "SITE - ALL - Wallpaper", "SITE - ALL - Time Sync", "SITE - ALL - Printers", "SITE - ALL - Power", "SITE - ALL - Proxy",
-                                "SITE - ALL - Windows Update", "SITE - ALL - Audit Collector", "SITE - ALL - Class Banner", "SITE - ALL - Mapped Drives" }.Select(n => Gpo(n)).ToList();
+                                "SITE - ALL - Audit Collector", "SITE - ALL - Class Banner", "SITE - ALL - Mapped Drives" }.Select(n => Gpo(n)).ToList();
+            // Exception GPOs carry the tag in their comment; Smartscreen is Enforced without it (reported as not approved).
+            ad.Gpos[banner].Description = "EXCEPTION: CCB-0001 site logon banner text";
+            ad.Gpos[quiet[0]].Description = "EXCEPTION: CCB-0002 BitLocker recovery to AD";
             ad.Link(DomainDn, banner); ad.SetLinkEnforced(banner, DomainDn, true);
             foreach (var id in new[] { rdp, evt, smart, acct }.Concat(quiet)) ad.Link(DomainDn, id);
+            ad.SetLinkEnforced(quiet[0], DomainDn, true);
+            ad.SetLinkEnforced(smart, DomainDn, true);
 
             var defender = Gpo("DoD Microsoft Defender Antivirus STIG Computer v2r10", DefenderComp(false));
             var edge = Gpo("DoD Microsoft Edge STIG Computer v2r5", EdgeComp(false));
             var fw = Gpo("DoD Windows Defender Firewall STIG v2r2", Firewall());
             ad.Link(DomainDn, defender); ad.Link(DomainDn, edge); ad.Link(DomainDn, fw);
+            ad.Link(DomainDn, Gpo("SITE - ALL - Windows Update")); // below the DISA GPOs: reported as out of order
             // Linked after (below) the DISA GPO on the same container: DISA wins.
             var defUpd = Gpo("SITE - ALL - Defender Updates", R.Report("d", R.Policy(Defender, "Define the number of days before spyware security intelligence is considered out of date", "Disabled")));
             ad.Link(DomainDn, defUpd);
+            ad.Link(DomainDn, Gpo("Default Domain Policy", R.Report("ddp", R.Account("MinimumPasswordLength", 14), R.Account("LockoutBadCount", 3)), 900));
 
             // Workstations
             var w11deny = Gpo("SITE - Win11 - Deny Tier0 Logon", R.Report("t", R.UserRight("SeDenyRemoteInteractiveLogonRight", "LAB\\Tier0 Admins")));
@@ -187,6 +195,8 @@ namespace StigGpoManager
             var dcOver = Gpo("SITE - DC - STIG Overrides", R.Report("o", R.SecOption(@"MACHINE\System\CurrentControlSet\Services\NTDS\Parameters\LDAPServerIntegrity", 1, "Domain controller: LDAP server signing requirements")));
             var dc = Gpo("DoD WinSvr 2025 DC STIG Comp v1r4", DcComp(false));
             ad.Link(DcOu, dcOver); ad.Link(DcOu, dc);
+            var ddcp = Gpo("Default Domain Controllers Policy", R.Report("ddcp", R.SecOption(@"MACHINE\System\CurrentControlSet\Services\NTDS\Parameters\LdapEnforceChannelBinding", 0, "Domain controller: LDAP server channel binding token requirements")), 900);
+            ad.Link(DcOu, ddcp); ad.SetLinkEnforced(ddcp, DcOu, true); // a Default GPO Enforced over DISA: reported
 
             // Values the Fix dialog can copy (GptTmpl.inf of the security-setting GPOs).
             ad.SecTemplates[w11deny] = "[Unicode]\r\nUnicode=yes\r\n[Privilege Rights]\r\nSeDenyRemoteInteractiveLogonRight = *S-1-5-21-1000-2000-3000-1105\r\n";
