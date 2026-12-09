@@ -109,6 +109,30 @@ namespace StigGpoManager.Tests
         }
 
         [Fact]
+        public void ManualBackupWritesEveryGpoAndTheLinkOrder()
+        {
+            using (var tmp = new TempDir())
+            {
+                var cfg = TestData.Config(tmp.Sub("work"), tmp.Sub("cs"));
+                var ad = new InMemoryDirectory(); ad.Containers.Add(TestData.ProdOu);
+                var a = ad.AddGpo("Default Domain Policy"); var b = ad.AddGpo("DoD WinSvr2025 MS STIG Comp v1r3"); var c = ad.AddGpo("SITE - Banner");
+                ad.Link("DC=lab,DC=test", a); ad.Link("DC=lab,DC=test", c); ad.SetLinkEnforced(c, "DC=lab,DC=test", true);
+                ad.Link(TestData.ProdOu, b, enabled: false);
+                var engine = new StigEngine(cfg, ad, new AuditLog(cfg.AuditLogPath, "LAB\\admin"), new RunStore(cfg.RunsFolder), "LAB\\admin");
+                var dir = engine.BackupEverything();
+                Assert.Contains(dir, ad.BackupFolders);
+                Assert.EndsWith("-manual", dir);
+                var lines = File.ReadAllLines(Path.Combine(dir, "links.csv"));
+                Assert.Equal("Container,LinkOrder,GPO,GpoId,Enabled,Enforced", lines[0].TrimStart('\uFEFF'));
+                Assert.StartsWith("\"DC=lab,DC=test\",\"1\",\"Default Domain Policy\"", lines[1]);
+                Assert.EndsWith("\"Yes\",\"Yes\"", lines[2]);   // the banner: enabled, enforced
+                Assert.EndsWith("\"No\",\"No\"", lines[3]);     // the DISA link on the OU: off
+                Assert.Equal(new[] { "BackupAllGpos" }, ad.Calls.Where(x => !x.StartsWith("Get") && !x.StartsWith("SetLinkEnforced")).ToArray()); // nothing but the backup
+                Assert.Contains(ChangeLog.From(engine.Audit.ReadAll()), r => r.Kind == "Backup");
+            }
+        }
+
+        [Fact]
         public void LinkSiteAboveDisaAndEnforce()
         {
             using (var tmp = new TempDir())

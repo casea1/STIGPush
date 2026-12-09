@@ -19,6 +19,7 @@ Usage: StigGpoManager.exe cli <command> [options] [--config path]
                                        (--save writes it to the config path; --force overwrites)
   preflight [--dcdiag]                 Pre-flight checks
   runs                                 List runs
+  backup                               Back up every GPO and record every OU's link order (no AD changes)
   load <zip> [--hash <sha256>]         Create a run from a DISA package (no AD changes)
   central-store --run <id> [--allow-downgrade] [--whatif | --yes]
   import --run <id> [--whatif | --yes] Import all matched backups as new GPOs
@@ -145,6 +146,9 @@ Exit codes: 0 success, 1 error, 2 blocked / confirmation required.";
                             foreach (var r in results) Console.WriteLine(r);
                             return results.Any(r => r.Status == CheckStatus.Fail) ? 1 : 0;
                         }
+                        case "backup":
+                            Console.WriteLine("Backed up to " + e.BackupEverything(Console.WriteLine));
+                            return 0;
                         case "runs":
                             foreach (var r in e.Store.LoadAll())
                                 Console.WriteLine($"{r.RunId}  {r.Package?.Name,-45} {r.StatusText(session.Config.SoakDays, DateTime.UtcNow)}");

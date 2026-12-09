@@ -186,8 +186,16 @@ a detected configuration.
   runs\<runId>.json         one file per quarterly update: package hash, GPOs created, every link
                             change with before/after order, confirmations, scan results, gate
   runs\<runId>\scans\       imported scan results (evidence)
-  packages\  backups\  reports\
+  backups\                  automatic backups: gpo-<stamp>\ (all GPOs, before every import),
+                            site-<stamp>\ (a site GPO, before a Fix writes into it),
+                            PolicyDefinitions-<stamp>.zip (Central Store, before it changes);
+                            Settings > Back up all GPOs (or cli backup) adds gpo-<stamp>-manual\
+                            with links.csv: every OU's link order, enabled and enforced state
+  packages\  templates.json  cache\  reports\
 ```
+
+A GPO backup holds a GPO's settings, not where it is linked; `links.csv` records that. Restore a GPO
+with GPMC (**Restore from Backup**) or `Restore-GPO -Name "<name>" -Path <folder>`.
 
 The run report (`cli report --run <id>`) collects it all for the SSP / POA&M: package and hash, GPOs,
 every link change, confirmations, backups, scan evidence and gate outcome, and that update's audit entries.
@@ -204,6 +212,7 @@ WinRM (`Invoke-Command`). Exit codes: 0 success, 1 error, 2 blocked or confirmat
 StigGpoManager.exe cli detect [--save]
 StigGpoManager.exe cli preflight [--dcdiag]
 StigGpoManager.exe cli load <zip> [--hash <sha256>]
+StigGpoManager.exe cli backup
 StigGpoManager.exe cli runs
 StigGpoManager.exe cli central-store --run <id> --yes
 StigGpoManager.exe cli import --run <id> --yes

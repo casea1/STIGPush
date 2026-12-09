@@ -671,6 +671,7 @@
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                                 <Button Content="Open config" Click="OpenConfig_Click"/>
                                 <Button Content="Open working folder" Click="OpenWorking_Click"/>
+                                <Button Content="Back up all GPOs" Click="BackupAll_Click" ToolTip="Backup-GPO -All into the working folder's backups, plus links.csv with every OU's link order. Changes nothing in AD."/>
                                 <Button Style="{StaticResource PrimaryButton}" Content="Setup wizard..." Click="Setup_Click" Margin="0"/>
                             </StackPanel>
                             <StackPanel>

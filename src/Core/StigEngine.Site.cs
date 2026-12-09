@@ -103,6 +103,32 @@ namespace StigGpoManager.Core
             return p;
         }
 
+        // ---------------------------------------------------------------- manual backup
+
+        /// <summary>
+        /// Backs up every GPO (Backup-GPO -All) into backups\gpo-&lt;stamp&gt;-manual and writes links.csv beside it: every
+        /// link in the domain with its container, link order, enabled and enforced state, which a GPO backup does not hold.
+        /// Changes nothing in AD. Returns the folder.
+        /// </summary>
+        public string BackupEverything(Action<string> progress = null)
+        {
+            var dir = Path.Combine(Config.BackupsFolder, $"gpo-{DateTime.Now:yyyyMMdd-HHmmss}-manual");
+            System.IO.Directory.CreateDirectory(dir);
+            progress?.Invoke("Backing up all GPOs ...");
+            Do(null, "BackupAllGpos", dir, () => Directory.BackupAllGpos(dir), "manual");
+            progress?.Invoke("Recording link order ...");
+            var links = SiteAnalyzer.AllLinks(Directory);
+            var csv = new System.Text.StringBuilder("Container,LinkOrder,GPO,GpoId,Enabled,Enforced\r\n");
+            foreach (var kv in links.OrderBy(k => k.Key.Split(',').Length).ThenBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+                foreach (var l in kv.Value.OrderBy(l => l.Order))
+                    csv.Append(string.Join(",", new[] { kv.Key, l.Order.ToString(), l.GpoName, l.GpoId, l.Enabled ? "Yes" : "No", l.Enforced ? "Yes" : "No" }
+                        .Select(v => "\"" + (v ?? "").Replace("\"", "\"\"") + "\""))).Append("\r\n");
+            File.WriteAllText(Path.Combine(dir, "links.csv"), csv.ToString(), new System.Text.UTF8Encoding(true));
+            var n = Directory.GetAllGpos().Count;
+            Ok($"Backed up {n} GPO(s) and the link order of {links.Count} container(s) to {dir}");
+            return dir;
+        }
+
         // ---------------------------------------------------------------- custom templates
 
         public List<StoreTemplate> ListTemplates() =>
