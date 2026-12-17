@@ -252,8 +252,18 @@ namespace StigGpoManager
             HealthBanner.Visibility = fails.Count > 0 && SetupCard.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
             HealthBannerText.Text = fails.Count == 0 ? "" : $"{fails.Count} domain check(s) failed: {fails[0].Name}: {fails[0].Detail}  (Settings ▸ Domain checks)";
 
-            var run = ActiveRun(LoadRuns());
-            RunBanner.Visibility = run == null ? Visibility.Collapsed : Visibility.Visible;
+            var runs = LoadRuns();
+            var run = ActiveRun(runs);
+            // With no update in progress, the latest pushed one (not closed or rolled back), so Roll back is one click away.
+            var pushed = run != null ? null : runs.FirstOrDefault(r => !r.Hidden && r.Phase != RunPhase.Closed && r.Phase != RunPhase.RolledBack && Core.Timeline.StageOf(r) == Stage.Done);
+            RunBanner.Visibility = run == null && pushed == null ? Visibility.Collapsed : Visibility.Visible;
+            if (pushed != null)
+            {
+                RunBannerTitle.Text = Core.Timeline.QuarterTitle(pushed).Replace(" release", "") + " package in production";
+                RunBannerDetail.Text = (pushed.PromotedUtc.HasValue ? "pushed " + pushed.PromotedUtc.Value.ToLocalTime().ToString("d MMM yyyy") + " · " : "") + "roll back and refresh policy from here";
+                RunBannerButton.Content = "Open →";
+                RunBannerButton.Tag = pushed.RunId;
+            }
             if (run != null)
             {
                 var stage = Core.Timeline.StageOf(run);
